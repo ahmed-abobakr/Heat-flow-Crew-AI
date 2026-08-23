@@ -1,0 +1,107 @@
+from __future__ import annotations
+
+import logging
+
+import pytest
+from pydantic import ValidationError
+
+from src.config import SecretRedactionFilter, Settings, _policy_defaults, configure_logging
+
+
+def settings_with(**overrides: object) -> Settings:
+    defaults = _policy_defaults()
+    defaults.update(overrides)
+    return Settings(**defaults)
+
+
+def test_defaults_are_offline_safe_without_credentials() -> None:
+    settings = settings_with()
+    assert settings.resolved_thermal_data_mode == "demo"
+    assert settings.using_demo_fallback is True
+    assert settings.fortyguard_api_key is None
+
+
+def test_thermal_reference_ranges_are_retained_from_the_approved_policy() -> None:
+    settings = settings_with()
+    apparent_temperature = settings.thermal_risk.reference_ranges["apparent_temperature_c"]
+
+    assert apparent_temperature.lower == 31.0
+    assert apparent_temperature.upper == 48.0
+
+
+def test_secret_values_are_redacted_in_settings_representation() -> None:
+    settings = settings_with(fortyguard_api_key="not-for-logs")
+    assert "not-for-logs" not in repr(settings)
+    assert "**********" in repr(settings)
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [("cache_ttl_seconds", 0), ("route_alternative_count", 7)],
+)
+def test_invalid_runtime_limits_are_rejected(field: str, value: int) -> None:
+    with pytest.raises(ValidationError):
+        settings_with(**{field: value})
+
+
+def test_live_thermal_mode_requires_a_key() -> None:
+    with pytest.raises(ValidationError, match="FORTYGUARD_API_KEY"):
+        settings_with(thermal_data_mode="live")
+
+
+def test_nested_environment_override_updates_policy(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("DELIVERY__MAX_DELIVERY_EXTRA_TRAVEL_MINUTES", "10")
+    settings = Settings(_env_file=None)
+    assert settings.delivery.max_delivery_extra_travel_minutes == 10
+
+
+@pytest.mark.parametrize(
+    ("section", "field", "invalid_weights"),
+    [
+        ("delivery", "cost_weights", {"time": -0.1, "exposure": 1.1}),
+        (
+            "delivery",
+            "cost_weights",
+            {
+                "travel_time": 0,
+                "thermal_exposure": 0,
+                "delivery_delay": 0,
+                "distance": 0,
+                "priority_penalty": 0,
+            },
+        ),
+        (
+            "pedestrian",
+            "profiles",
+            {"balanced": {"walking_time": 0, "thermal_exposure": 0, "distance": 0}},
+        ),
+        ("pedestrian", "profiles", {"balanced": {"time": -0.1, "exposure": 1.1}}),
+    ],
+)
+def test_invalid_policy_weights_are_rejected(
+    section: str, field: str, invalid_weights: dict[str, object]
+) -> None:
+    defaults = _policy_defaults()
+    defaults[section][field] = invalid_weights
+    with pytest.raises(ValidationError):
+        Settings(**defaults)
+
+
+def test_logging_redacts_secrets_on_each_root_handler() -> None:
+    settings = settings_with(fortyguard_api_key="must-not-appear")
+    configure_logging(settings)
+    handlers = logging.getLogger().handlers
+    assert handlers
+    for handler in handlers:
+        assert any(isinstance(item, SecretRedactionFilter) for item in handler.filters)
+        record = logging.LogRecord(
+            name="heatflow.child",
+            level=logging.INFO,
+            pathname=__file__,
+            lineno=1,
+            msg="credential=must-not-appear",
+            args=(),
+            exc_info=None,
+        )
+        assert handler.filter(record)
+        assert record.getMessage() == "credential=[REDACTED]"
