@@ -1,0 +1,603 @@
+# HeatFlow AI — Four-Day Implementation Backlog
+
+## Purpose and delivery target
+
+Build a hackathon-ready, deployable MVP that proves one claim:
+
+> HeatFlow uses FortyGuard thermal intelligence to change delivery and pedestrian route decisions through deterministic scoring, constrained optimization, and validated CrewAI orchestration.
+
+**Working modes (P0):** Delivery Fleet and CoolRoute (pedestrian).
+**Demo-only mode (P2):** Construction scheduling with fixed scenarios.
+**Deployment target:** One Hugging Face Gradio Space, no database and no microservices.
+
+### Scope guardrails
+
+- Model **relative environmental thermal exposure**, never medical risk or safety outcomes.
+- The LLM/CrewAI never calculates distances, thermal scores, constraints, or route geometry.
+- Only code may enforce business constraints and authorize an action.
+- All external services must have clearly labelled demo/cache fallbacks.
+- Do not build GPS tracking, navigation, workforce management, authentication, billing, or real construction integration.
+
+## Team roles
+
+| Role | Accountability |
+|---|---|
+| Product Manager (PM) | Demo narrative, acceptance decisions, scope protection, user-visible wording |
+| Business Owner (BO) | Value/KPI validity, operational constraints, priorities and success sign-off |
+| Technical Lead (TL) | Architecture, integration sequencing, quality gates and deployment |
+| Backend/Optimization Engineer (BE) | Domain, providers, risk/exposure engines, optimizer and policies |
+| AI Engineer (AIE) | CrewAI tools/crew, structured decisions, deterministic fallback |
+| UI Engineer (UIE) | Gradio workflow, maps/charts, scenario state and accessible presentation |
+| QA/DevOps Engineer (QA) | Tests, failure drills, secrets/configuration and Space deployment |
+
+One person may cover multiple roles; the **Owner** identifies the person accountable for a task.
+
+## Delivery plan at a glance
+
+| Day | Outcome | Must pass before moving on |
+|---|---|---|
+| 1 | Runnable shared core with deterministic demo data | Thermal/exposure tests pass; app launches without API keys |
+| 2 | End-to-end Delivery Fleet demo | Baseline vs optimized delivery plan and constrained decision work |
+| 3 | End-to-end CoolRoute plus agent/replanning and construction demo | Preference-driven selection and validated actions work |
+| 4 | Judge-ready UI, resilience, tests and deployment | Full scripted demo works with all providers unavailable |
+
+## Global definition of done
+
+A task is complete only when its code is reviewed by the TL, its stated acceptance criteria are demonstrable, and it does not move core rules into the UI or LLM prompt. All user-facing claims must say **modeled thermal exposure**. API keys must be supplied only through environment variables/Hugging Face Secrets and must never be logged or committed.
+
+---
+
+# Day 1 — Foundation and deterministic heat intelligence
+
+## HF-01 — Lock the MVP contract and demo scenarios
+
+**PrLock the MVP contract and demo scenarios
+
+**Priority:** P0  
+**Owner:** PM (accountable), BO and TL (approvers)  
+**Estimate:** 2 hours  
+**Depends on:** None
+
+**Description:** Convert the brief into a one-page build contract and select fixed demo scenarios that reliably produce visible trade-offs. Freeze all out-of-scope items for the four-day period.
+
+**Specification:**
+
+- Define one single-driver delivery scenario with depot, 4–6 stops, priorities, service times, and at least one deadline.
+- Define one pedestrian origin/destination with three stored candidate routes.
+- Define an initial thermal snapshot and a changed snapshot that makes a different valid option preferable.
+- Define the construction scenario as fixed data only.
+- Set initial business defaults: maximum extra delivery time, maximum detour percentage, material-improvement threshold, risk thresholds, and `Balanced`/`Cooler`/`Faster` weights.
+- Write approved UI wording for limitations: no medical advice, simulated inputs where applicable, and modeled results.
+
+**Acceptance criteria:**
+
+- A product decision record lists each scenario, expected selected option before/after change, and expected KPI direction.
+- BO approves constraints and weights; PM explicitly rejects out-of-scope requests.
+- Every demo result can be reproduced from repository data without an external API.
+
+**Deliverables:** `docs/mvp-contract.md`, JSON scenario data, approved disclaimer text.
+
+## HF-02 — Create project skeleton, configuration, and quality baseline
+
+**Priority:** P0  
+**Owner:** TL  
+**Estimate:** 3 hours  
+**Depends on:** HF-01
+
+**Description:** Establish a small, maintainable Python application structure that can run locally and in a Hugging Face Space.
+
+**Specification:**
+
+- Create the agreed `src/domain`, `providers`, `engines`, `services`, `agents`, `policies`, `ui`, `data`, and `tests` layout.
+- Add Python 3.11+ dependency definitions and a minimal `app.py` that starts Gradio.
+- Implement typed settings with `pydantic-settings`; support `THERMAL_DATA_MODE`, `DEMO_MODE`, provider keys, LLM settings, route limits, delay limits and preference weights.
+- Add `.env.example`, `.gitignore`, logging configuration, formatter/linter/test commands, and a concise local-run README section.
+- Default to demo mode when required credentials are absent.
+
+**Acceptance criteria:**
+
+- `python app.py` starts a placeholder Gradio app using no secrets.
+- Settings reject invalid numeric limits and never print secrets.
+- A fresh clone has documented install/run/test commands.
+
+**Deliverables:** application skeleton, dependency file, config module, `.env.example`, README bootstrap instructions.
+
+## HF-03 — Implement domain models, enums, and scenario repositories
+
+**Priority:** P0  
+**Owner:** BE  
+**Estimate:** 3 hours  
+**Depends on:** HF-02
+
+**Description:** Make the shared business vocabulary typed, validated and independent of UI/provider code.
+
+**Specification:**
+
+- Implement Pydantic models for `ThermalCondition`, `RouteSegment`, `RoutePlan`, `DeliveryStop`, `DeliveryPlan`, `PedestrianJourney`, `ConstructionTask`, and `AgentDecision`.
+- Add enums for data freshness/source, route mode, preference, action types, priority and indoor/outdoor classification.
+- Require thermal metadata: source, observation/forecast timestamp, retrieval timestamp and freshness (`live`, `cached`, `simulated`).
+- Store demo scenarios in versioned JSON files and validate them during loading.
+- Keep optional thermal measures optional; retain enough coordinates/time information to score segments.
+
+**Acceptance criteria:**
+
+- Invalid coordinates, negative durations, unknown actions and malformed scenario files fail with actionable validation errors.
+- Every route and thermal snapshot used by the UI has freshness metadata.
+- Domain tests run without Gradio, CrewAI or network access.
+
+**Deliverables:** domain package, validated repositories, unit tests for validation/loading.
+
+## HF-04 — Build thermal and routing provider abstractions with reliable fallbacks
+
+**Priority:** P0  
+**Owner:** BE  
+**Estimate:** 4 hours  
+**Depends on:** HF-03
+
+**Description:** Isolate FortyGuard and routing implementations so live integrations can be used without making the demo dependent on them.
+
+**Specification:**
+
+- Define asynchronous `ThermalProvider` (`get_conditions`, `get_heatmap`/snapshot) and `RoutingProvider` (`get_routes`) interfaces.
+- Implement `FortyGuardThermalProvider` with timeout, retry, response mapping, retrieval metadata and no hardcoded credentials.
+- Implement `MockThermalProvider` from the fixed snapshots, including a named hotspot-change event.
+- Implement `DemoRoutingProvider` that returns stored geometry, distance and duration for delivery and walking candidates.
+- Select providers through settings; on a live-provider failure, use cached/demo data and return an explicit status event.
+
+**Acceptance criteria:**
+
+- Replacing a provider does not require service or UI changes.
+- A failed FortyGuard request yields labelled `cached` or `simulated` data, never a false live label.
+- A routing failure still produces predefined demo routes.
+- Provider tests cover success, timeout/error fallback and metadata labels using mocked HTTP.
+
+**Deliverables:** provider interfaces/implementations, status events, provider tests.
+
+## HF-05 — Implement deterministic thermal-risk and route-exposure engines
+
+**Priority:** P0  
+**Owner:** BE (accountable), BO (formula approver)  
+**Estimate:** 4 hours  
+**Depends on:** HF-03, HF-04
+
+**Description:** Produce explainable numerical metrics that make heat essential to route ranking.
+
+**Specification:**
+
+- Document a configurable relative-risk formula based on available temperature, apparent temperature, heat index and/or wet-bulb data.
+- Normalize risk into a documented bounded range; choose explicit thresholds for `high-heat minutes`.
+- Calculate each segment as `normalized thermal risk × segment duration`; aggregate route exposure and high-heat duration.
+- Match thermal conditions to route segments by coordinate/time deterministically; define a predictable nearest-sample fallback.
+- Return metric breakdowns suitable for UI/explanations, including source/freshness references.
+
+**Acceptance criteria:**
+
+- Higher valid thermal inputs increase risk; longer segments increase exposure.
+- Route total equals the sum of segment exposure, with boundary/missing-data cases covered.
+- No LLM/CrewAI dependency exists in the engines.
+- Formula, units, defaults and non-medical limitation are documented.
+
+**Deliverables:** `thermal_risk` and `route_exposure` engines, formula documentation, unit tests.
+
+## Day 1 exit review
+
+TL demonstrates a startable app, validates all demo data, and runs the deterministic test suite. PM confirms terminology and BO confirms that the chosen scenario visibly shows a credible operational trade-off. If this gate fails, pause new features and repair the shared core.
+
+---
+
+# Day 2 — Delivery Fleet MVP
+
+## HF-06 — Create baseline delivery-plan generation and constraint validation
+
+**Priority:** P0  
+**Owner:** BE  
+**Estimate:** 3 hours  
+**Depends on:** HF-03, HF-05
+
+**Description:** Build the conventional plan and make delivery constraints programmatic rather than agent instructions.
+
+**Specification:**
+
+- Load the delivery scenario, calculate arrival/service timing, distance, duration, exposure, delay and priority effects.
+- Produce a reproducible baseline sequence (stored or deterministic conventional order).
+- Validate latest delivery times, critical priorities, maximum additional travel time and maximum route distance.
+- Represent all violations with machine-readable reasons.
+- Support a valid `KEEP_CURRENT_PLAN` result where no option materially improves the outcome.
+
+**Acceptance criteria:**
+
+- Baseline metrics and each stop’s arrival status are shown from deterministic data.
+- A plan exceeding a deadline or configured limit is rejected with the exact reason.
+- A no-improvement scenario keeps the baseline.
+
+**Deliverables:** delivery timing/validation service, baseline output, constraint tests.
+
+## HF-07 — Implement constrained heat-aware delivery optimizer
+
+**Priority:** P0  
+**Owner:** BE  
+**Estimate:** 5 hours  
+**Depends on:** HF-06
+
+**Description:** Generate and rank a small set of valid delivery alternatives using deterministic cost calculations.
+
+**Specification:**
+
+- Generate 2–3 candidate stop orders/route alternatives; use a simple bounded search first, adding OR-Tools only if required for the selected scenario.
+- Score each candidate using configurable travel-time, thermal-exposure, delivery-delay, distance and priority-penalty weights.
+- Score and validate before the result reaches an agent.
+- Compute baseline-versus-candidate deltas: distance, time, exposure, high-heat minutes, delay and violations.
+- Mark the best option only if it meets the material-improvement threshold and constraints.
+
+**Acceptance criteria:**
+
+- Thermal inputs can change candidate ranking.
+- A lower-exposure plan that breaches a critical constraint cannot win.
+- Output identifies all considered alternatives and why any were excluded.
+- Tests cover deadlines, priority, detour, heat weighting and no-improvement behavior.
+
+**Deliverables:** optimizer, comparison DTOs, deterministic tests.
+
+## HF-08 — Add delivery service, workflow state, and replan trigger
+
+**Priority:** P0  
+**Owner:** TL/BE  
+**Estimate:** 3 hours  
+**Depends on:** HF-04, HF-06, HF-07
+
+**Description:** Assemble the delivery flow without coupling it to Gradio or CrewAI.
+
+**Specification:**
+
+- Orchestrate scenario load → thermal retrieval → baseline scoring → alternatives → validation → decision request → selected plan.
+- Capture immutable input snapshots and an event log with timestamps/statuses.
+- Implement `material thermal change` comparison using explicit thresholds; only request replanning when crossed.
+- Cache provider data and candidate calculations within a scenario.
+- Ensure applying a plan updates in-memory/session state only.
+
+**Acceptance criteria:**
+
+- The service returns initial results and a changed-snapshot replan result reproducibly.
+- A minor thermal change does not create a replan request.
+- Events state what changed, the number of alternatives and the resulting action without revealing model reasoning.
+
+**Deliverables:** `DeliveryService`, replan detector, state/event model, integration test.
+
+## HF-09 — Implement Delivery Fleet tab and KPI comparison
+
+**Priority:** P0  
+**Owner:** UIE  
+**Estimate:** 5 hours  
+**Depends on:** HF-08
+
+**Description:** Make the delivery proof understandable in under two minutes.
+
+**Specification:**
+
+- Add a `Delivery Fleet` tab with `Run Demo` and `Simulate Thermal Change` controls.
+- Display depot, driver, stops, priorities, sequence, current thermal data and its source/freshness label.
+- Render baseline and selected route (map where practical; a route/segment visualization is an acceptable fallback).
+- Add side-by-side KPI cards/table: distance, travel time, modeled exposure, high-heat minutes, delivery delay and constraint status.
+- Display a concise event/activity timeline and decision explanation based only on service metrics.
+- Clearly show “simulated” for demo inputs and “modeled” for results.
+
+**Acceptance criteria:**
+
+- A user can see what was optimized, compare plans, and understand the selected action without reading logs.
+- UI never recalculates business metrics or calls providers directly.
+- The changed thermal snapshot visibly creates either a validated replan or an explained no-action outcome.
+
+**Deliverables:** delivery tab, visualizations, UI smoke test/checklist.
+
+## Day 2 exit review
+
+Run the Delivery story from the brief: baseline → thermal conditions → alternatives → selected valid plan → simulated heat change → replan/no action. BO signs off only if the displayed trade-off remains operationally credible.
+
+---
+
+# Day 3 — CoolRoute, controlled agents, and construction demonstration
+
+## HF-10 — Implement pedestrian route comparison and preference optimizer
+
+**Priority:** P0  
+**Owner:** BE  
+**Estimate:** 4 hours  
+**Depends on:** HF-04, HF-05
+
+**Description:** Reuse the same exposure engine to rank walking alternatives with fixed, deterministic preference profiles.
+
+**Specification:**
+
+- Accept origin, destination and one of `Balanced`, `Cooler`, or `Faster`.
+- Obtain/generate at least three candidate routes from the routing provider and calculate time, distance, total exposure and high-heat minutes for each.
+- Use predefined configuration weights for each preference; do not let an LLM alter them.
+- Apply a reasonable-detour rule and expose the chosen route plus comparison deltas against fastest and coolest options.
+- Support re-evaluation when the thermal snapshot changes.
+
+**Acceptance criteria:**
+
+- `Cooler` makes thermal exposure more influential and `Faster` makes duration more influential in deterministic tests.
+- The selected route has a fully traceable score and metrics.
+- A changed hotspot can alter the preferred valid route.
+
+**Deliverables:** pedestrian optimizer/service API, preference configuration, unit tests.
+
+## HF-11 — Implement CoolRoute tab and interaction flow
+
+**Priority:** P0  
+**Owner:** UIE  
+**Estimate:** 4 hours  
+**Depends on:** HF-10
+
+**Description:** Let a pedestrian compare and understand heat-aware routes using the same app language as Delivery.
+
+**Specification:**
+
+- Add origin, destination and preference controls; provide a one-click demo journey.
+- Present candidate routes in a table with duration, distance, modeled thermal exposure and high-heat minutes.
+- Highlight the recommended route; explain its time/exposure delta using supplied metric values only.
+- Render route geometry/thermal visualization where feasible and a source/freshness label.
+- Add a hotspot simulation and re-evaluate control.
+
+**Acceptance criteria:**
+
+- Each preference produces a deterministic, explainable selection.
+- A user can identify fastest, coolest and recommended trade-off.
+- The tab remains usable if only demo routes/thermal data are available.
+
+**Deliverables:** CoolRoute tab, route comparison visualization, UI smoke test/checklist.
+
+## HF-12 — Create CrewAI tool boundary and validated decision pipeline
+
+**Priority:** P0  
+**Owner:** AIE (accountable), TL (approver)  
+**Estimate:** 5 hours  
+**Depends on:** HF-07, HF-08, HF-10
+
+**Description:** Add purposeful agent orchestration without surrendering calculation or authorization to the LLM.
+
+**Specification:**
+
+- Implement tools that return structured deterministic summaries: thermal change, candidate plans/routes, comparison metrics and constraint-validation results.
+- Configure three narrowly scoped roles: Heat Analyst, Operations Agent and Decision Supervisor.
+- Require the Supervisor to output a Pydantic `AgentDecision` with an allowed action, known selected ID, concise evidence-grounded reason, alternatives and replan flag.
+- Add `ActionPolicyValidator` to reject unknown actions, missing IDs, invalid IDs, disallowed action/mode combinations and constraint failures.
+- Implement a deterministic decision fallback that selects the top validated candidate or `KEEP_CURRENT_PLAN` when CrewAI/LLM is unavailable.
+- Produce a high-level event log only; do not expose prompts, chain-of-thought or private reasoning.
+
+**Acceptance criteria:**
+
+- Agents receive calculated metrics rather than raw instructions to perform mathematics.
+- Invalid/unknown output and a plan that violates constraints are rejected.
+- With the LLM disabled, the same workflow still produces a policy-valid outcome labelled as deterministic fallback.
+- Tool/policy tests use mocks and never call a live LLM.
+
+**Deliverables:** CrewAI tools/crew adapter, policy validator, fallback policy, agent/policy tests.
+
+## HF-13 — Connect agent decisions to both replan flows
+
+**Priority:** P0  
+**Owner:** AIE/TL  
+**Estimate:** 3 hours  
+**Depends on:** HF-08, HF-10, HF-12
+
+**Description:** Use the same validated decision path for initial selection and material thermal-change reevaluation.
+
+**Specification:**
+
+- Delivery: thermal-change event → exposure recomputation → candidate generation → crew/fallback decision → policy validation → in-memory plan application.
+- Pedestrian: hotspot event → route recomputation → crew/fallback decision → policy validation → route update.
+- Preserve before/after snapshots, selected IDs and action reasons for the UI.
+- Ensure no action is logged as a successful autonomous decision when the improvement threshold is not met.
+
+**Acceptance criteria:**
+
+- Both modes demonstrate `SELECT/REPLAN` and `KEEP_CURRENT_PLAN` paths through the policy layer.
+- A decision reason corresponds to actual comparison metrics.
+- Integration tests can execute each flow with mocked providers and deterministic agent outputs.
+
+**Deliverables:** complete primary-mode integrations, replan integration tests.
+
+## HF-14 — Implement the tightly scoped Construction Demo
+
+**Priority:** P2 (only after HF-10–HF-13 work)  
+**Owner:** BE/UIE  
+**Estimate:** 3 hours  
+**Depends on:** HF-05, HF-12
+
+**Description:** Demonstrate reusability using a fixed schedule, not a construction product.
+
+**Specification:**
+
+- Load one predefined schedule with task type, indoor/outdoor flag, time, duration and priority.
+- Identify outdoor activities that overlap high-risk intervals.
+- Produce a deterministic alternative schedule using a simplified exposure + priority + shift-penalty score.
+- Run it through a constrained `RESCHEDULE_CONSTRUCTION_DEMO` decision and show an evidence-backed explanation.
+- Add a clearly labelled `Construction Demo` tab and no editable workforce/management controls.
+
+**Acceptance criteria:**
+
+- The original conflict and proposed schedule are visibly comparable.
+- The interface says it is a demonstration and not integrated with a live construction-management system.
+- Delivery/Pedestrian remain unaffected if this feature is omitted or fails.
+
+**Deliverables:** construction service/engine, fixed scenario, simple tab.
+
+## Day 3 exit review
+
+TL demonstrates both primary modes with the LLM disabled, proving their results are still deterministic and policy-valid. PM confirms agent activity is meaningful (change detection, selection and replanning) rather than decorative narration.
+
+---
+
+# Day 4 — Reliability, polish, deployment, and demo rehearsal
+
+## HF-15 — Complete UI composition, visual hierarchy, and About page
+
+**Priority:** P1  
+**Owner:** UIE  
+**Estimate:** 4 hours  
+**Depends on:** HF-09, HF-11, HF-14
+
+**Description:** Finish the single Gradio application so a judge can follow the product narrative quickly.
+
+**Specification:**
+
+- Compose top-level tabs: Delivery Fleet, CoolRoute, Construction Demo and About / Architecture.
+- Add consistent KPI components, thermal source/freshness badges, fallback notices, and “modeled” terminology.
+- Build an About page showing the controlled architecture: providers → deterministic engines/optimizers → CrewAI decision → policy validation → action.
+- Use map/chart components only to clarify the route and comparison; ensure readable no-map fallback.
+- Keep UI state session-local/in-memory and ensure each demo can reset.
+
+**Acceptance criteria:**
+
+- All P0 demo actions are reachable in one or two clicks from the relevant tab.
+- No screen implies live data when data is cached/simulated.
+- The architecture page accurately represents the implemented flow.
+
+**Deliverables:** composed Gradio UI, reset behavior, About page.
+
+## HF-16 — Add resilience, observability, and security hardening
+
+**Priority:** P0  
+**Owner:** QA/TL  
+**Estimate:** 3 hours  
+**Depends on:** HF-04, HF-12, HF-15
+
+**Description:** Ensure external failure cannot break the judge demo or expose sensitive configuration.
+
+**Specification:**
+
+- Add bounded timeouts/retries and provider/cached/demo fallback messages for FortyGuard, routing and LLM/CrewAI.
+- Log high-level retrieval status, route status, crew invocation, candidate count, selected action, policy result, fallback and errors; redact keys/tokens.
+- Validate all user inputs and show safe, actionable UI errors.
+- Confirm secrets are loaded server-side only and `.env` is ignored.
+- Cache per-scenario provider responses/calculations to avoid repeated calls.
+
+**Acceptance criteria:**
+
+- The complete demo executes with each external dependency deliberately disabled.
+- Logs support diagnosis without leaking a credential or hidden reasoning.
+- UI clearly identifies each fallback source.
+
+**Deliverables:** resilience handlers, structured logs, failure-drill evidence.
+
+## HF-17 — Execute test suite and end-to-end acceptance checks
+
+**Priority:** P0  
+**Owner:** QA (accountable), TL (sign-off)  
+**Estimate:** 4 hours  
+**Depends on:** HF-13, HF-15, HF-16
+
+**Description:** Validate deterministic logic and primary user journeys before deployment.
+
+**Specification:**
+
+- Run unit tests for thermal risk, route exposure, delivery optimization, pedestrian optimization, action policy and agent tools.
+- Add integration tests for Delivery and Pedestrian flows using mock providers and agent output/fallback.
+- Perform manual acceptance checks for all P0 user stories, freshness labels, disclaimers, reset controls and error states.
+- Test all provider-failure modes and the no-action path.
+- Record defects by severity; P0 defects block release, P1 defects need a documented owner/workaround.
+
+**Acceptance criteria:**
+
+- All deterministic and integration tests pass with no network dependency.
+- Both modes produce the expected scenario outcome and a traceable explanation.
+- No P0 defects remain open.
+
+**Deliverables:** test report, acceptance checklist, defect list/resolution notes.
+
+## HF-18 — Prepare Hugging Face Space and deployment documentation
+
+**Priority:** P0  
+**Owner:** QA/TL  
+**Estimate:** 3 hours  
+**Depends on:** HF-16, HF-17
+
+**Description:** Package the app as a reproducible single-Space deployment.
+
+**Specification:**
+
+- Ensure the Gradio entry point, dependency file and Space metadata satisfy the selected Hugging Face SDK/runtime.
+- Document required optional Secrets: `FORTYGUARD_API_KEY`, `LLM_API_KEY`, `LLM_MODEL`, `ROUTING_API_KEY` and provider modes.
+- Set safe defaults that run the deterministic demo without secrets.
+- Add setup, configuration, local run, test and deployment instructions to README.
+- Verify a clean environment startup and at least one full demo path.
+
+**Acceptance criteria:**
+
+- The application starts in Space-compatible demo mode without credentials.
+- Adding valid Secrets enables the live integrations without code changes.
+- README includes limitations, architecture, data labels and demo instructions.
+
+**Deliverables:** Space-ready repository, README, secret/configuration guide.
+
+## HF-19 — Rehearse and package the judge demonstration
+
+**Priority:** P1  
+**Owner:** PM (lead), BO and TL  
+**Estimate:** 2 hours  
+**Depends on:** HF-17, HF-18
+
+**Description:** Validate that the presentation proves the evaluation criteria, not merely that screens work.
+
+**Specification:**
+
+- Rehearse the scripted sequence: Delivery baseline → thermal context → optimized plan → thermal-change replan; CoolRoute preference comparison → hotspot reevaluation; Construction extension.
+- Prepare a short spoken explanation of FortyGuard’s direct influence, deterministic scoring, purposeful agents and policy controls.
+- Capture a fallback demo plan using simulated data if any live service is unstable.
+- Confirm every visible metric/result is accurately labelled and reproducible.
+
+**Acceptance criteria:**
+
+- A presenter can complete the story in 4–6 minutes with either live or fallback providers.
+- The team can clearly answer why an agent is used, why the thermal data matters, and why results are not medical claims.
+- PM, BO and TL jointly sign off release readiness.
+
+**Deliverables:** demo script, fallback runbook, release sign-off.
+
+---
+
+# Cross-functional specifications
+
+## Decision and authorization contract
+
+All action-producing paths must use this sequence:
+
+```text
+Provider data → deterministic risk/exposure calculation → candidate optimization
+→ CrewAI structured decision (or deterministic fallback) → Pydantic validation
+→ policy validation → in-memory action → KPI/event update
+```
+
+Allowed actions: `KEEP_CURRENT_PLAN`, `NO_ACTION`, `SELECT_ALTERNATIVE_ROUTE`, `REORDER_DELIVERIES`, `REPLAN_DELIVERIES`, `REPLAN_PEDESTRIAN_ROUTE`, `REQUEST_NEW_THERMAL_DATA`, `RESCHEDULE_CONSTRUCTION_DEMO`.
+
+The policy validator must reject unknown actions, invalid selected IDs, actions incompatible with the current mode, and plans that violate configured constraints. Explanations must cite supplied metrics; they must never invent observations or claim physical-health effects.
+
+## Minimum data/UI disclosure contract
+
+Every result must expose:
+
+- data source and freshness (`live`, `cached`, or `simulated`);
+- observation/forecast time and retrieval time;
+- modeled—not medical—thermal exposure terminology;
+- alternatives considered, selected action and measurable trade-off;
+- a visible fallback status when an external provider is unavailable.
+
+## Release gates and de-scope order
+
+If time becomes constrained, de-scope in this exact order:
+
+1. Advanced map/heat-overlay polish (retain tables/KPIs).
+2. Construction Demo (retain its scenario data for later).
+3. Live routing integration (retain `DemoRoutingProvider`).
+4. Live FortyGuard/LLM integration only if the deterministic, clearly labelled fallback remains.
+
+Never de-scope: deterministic exposure engine, delivery comparison, pedestrian comparison/preference, policy validation, no-action behavior, fallback labels, or primary-mode tests.
+
+## Success measures for the four-day MVP
+
+- Both primary modes produce a baseline, alternatives, a selected valid action and a metric comparison.
+- A thermal-snapshot change can cause a documented re-evaluation.
+- At least one fixed scenario shows a lower modeled exposure while staying inside operational limits.
+- The application works with all external providers unavailable.
+- A judge can see that FortyGuard data changes scoring/ranking and that CrewAI decides only within code-enforced boundaries.
