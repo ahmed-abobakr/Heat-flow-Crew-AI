@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from datetime import datetime
 import re
+from datetime import datetime
 from typing import Any
 
 
@@ -32,7 +32,9 @@ def _type_matches(value: Any, expected: str) -> bool:
     return True
 
 
-def validate(instance: Any, schema: dict[str, Any], root: dict[str, Any], path: str = "$") -> list[str]:
+def validate(
+    instance: Any, schema: dict[str, Any], root: dict[str, Any], path: str = "$"
+) -> list[str]:
     if "$ref" in schema:
         return validate(instance, _resolve(schema["$ref"], root), root, path)
 
@@ -40,7 +42,9 @@ def validate(instance: Any, schema: dict[str, Any], root: dict[str, Any], path: 
     if "allOf" in schema:
         for child in schema["allOf"]:
             errors.extend(validate(instance, child, root, path))
-    if "anyOf" in schema and not any(not validate(instance, child, root, path) for child in schema["anyOf"]):
+    if "anyOf" in schema and not any(
+        not validate(instance, child, root, path) for child in schema["anyOf"]
+    ):
         errors.append(f"{path}: does not satisfy any allowed schema")
     if "const" in schema and instance != schema["const"]:
         errors.append(f"{path}: expected constant {schema['const']!r}")

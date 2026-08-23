@@ -111,6 +111,8 @@ A task is complete only when its code is reviewed by the TL, its stated acceptan
 
 **Description:** Make the shared business vocabulary typed, validated and independent of UI/provider code.
 
+**Detailed specification:** [HF-03 detailed specification](HF-03_DETAILED_TASK_SPECIFICATION.md)
+
 **Specification:**
 
 - Implement Pydantic models for `ThermalCondition`, `RouteSegment`, `RoutePlan`, `DeliveryStop`, `DeliveryPlan`, `PedestrianJourney`, `ConstructionTask`, and `AgentDecision`.
