@@ -1,0 +1,970 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://heatflow.ai/schemas/hf01-fixtures-1.0.0.json",
+  "title": "HeatFlow HF-01 Offline Fixture Contract",
+  "description": "Versioned static-fixture contract. Runtime Pydantic models are introduced in HF-03.",
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9_]+$"
+    },
+    "geographicBounds": {
+      "type": "object",
+      "required": [
+        "min_latitude",
+        "max_latitude",
+        "min_longitude",
+        "max_longitude"
+      ],
+      "properties": {
+        "min_latitude": {"type": "number", "minimum": -90, "maximum": 90},
+        "max_latitude": {"type": "number", "minimum": -90, "maximum": 90},
+        "min_longitude": {"type": "number", "minimum": -180, "maximum": 180},
+        "max_longitude": {"type": "number", "minimum": -180, "maximum": 180}
+      }
+    },
+    "kpiDirection": {
+      "enum": [
+        "decrease",
+        "increase within limit",
+        "unchanged",
+        "no action"
+      ]
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "coordinate": {
+      "type": "object",
+      "required": [
+        "latitude",
+        "longitude"
+      ],
+      "properties": {
+        "latitude": {
+          "type": "number",
+          "minimum": -90,
+          "maximum": 90
+        },
+        "longitude": {
+          "type": "number",
+          "minimum": -180,
+          "maximum": 180
+        }
+      }
+    },
+    "coordinatePair": {
+      "type": "array",
+      "items": {},
+      "prefixItems": [
+        {
+          "type": "number",
+          "minimum": -90,
+          "maximum": 90
+        },
+        {
+          "type": "number",
+          "minimum": -180,
+          "maximum": 180
+        }
+      ],
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "segment": {
+      "type": "object",
+      "required": [
+        "id",
+        "start",
+        "end",
+        "distance_km",
+        "duration_minutes",
+        "estimated_start",
+        "estimated_end"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "start": {
+          "$ref": "#/$defs/coordinatePair"
+        },
+        "end": {
+          "$ref": "#/$defs/coordinatePair"
+        },
+        "distance_km": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "duration_minutes": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "estimated_start": {
+          "$ref": "#/$defs/timestamp"
+        },
+        "estimated_end": {
+          "$ref": "#/$defs/timestamp"
+        }
+      }
+    },
+    "thermalCondition": {
+      "type": "object",
+      "required": [
+        "latitude",
+        "longitude",
+        "timestamp"
+      ],
+      "properties": {
+        "latitude": {
+          "type": "number",
+          "minimum": -90,
+          "maximum": 90
+        },
+        "longitude": {
+          "type": "number",
+          "minimum": -180,
+          "maximum": 180
+        },
+        "timestamp": {
+          "$ref": "#/$defs/timestamp"
+        },
+        "temperature_c": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "apparent_temperature_c": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "heat_index_c": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "wet_bulb_temperature_c": {
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "anyOf": [
+        {
+          "required": [
+            "temperature_c"
+          ]
+        },
+        {
+          "required": [
+            "apparent_temperature_c"
+          ]
+        },
+        {
+          "required": [
+            "heat_index_c"
+          ]
+        },
+        {
+          "required": [
+            "wet_bulb_temperature_c"
+          ]
+        }
+      ]
+    },
+    "thermalSnapshot": {
+      "type": "object",
+      "required": [
+        "id",
+        "scenario_id",
+        "source",
+        "freshness",
+        "observation_time",
+        "retrieved_at",
+        "affected_candidate_ids",
+        "conditions"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "scenario_id": {
+          "$ref": "#/$defs/id"
+        },
+        "source": {
+          "type": "string",
+          "minLength": 1
+        },
+        "freshness": {
+          "enum": [
+            "live",
+            "cached",
+            "simulated"
+          ]
+        },
+        "observation_time": {
+          "$ref": "#/$defs/timestamp"
+        },
+        "retrieved_at": {
+          "$ref": "#/$defs/timestamp"
+        },
+        "affected_candidate_ids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/id"
+          }
+        },
+        "conditions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/thermalCondition"
+          },
+          "minItems": 1
+        }
+      }
+    },
+    "deliveryStop": {
+      "type": "object",
+      "required": [
+        "id",
+        "name",
+        "latitude",
+        "longitude",
+        "priority",
+        "service_duration_minutes",
+        "earliest_time",
+        "latest_time"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "latitude": {
+          "type": "number",
+          "minimum": -90,
+          "maximum": 90
+        },
+        "longitude": {
+          "type": "number",
+          "minimum": -180,
+          "maximum": 180
+        },
+        "priority": {
+          "enum": [
+            "critical",
+            "high",
+            "normal",
+            "low"
+          ]
+        },
+        "service_duration_minutes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "earliest_time": {
+          "$ref": "#/$defs/timestamp"
+        },
+        "latest_time": {
+          "$ref": "#/$defs/timestamp"
+        }
+      }
+    },
+    "deliveryPlan": {
+      "type": "object",
+      "required": [
+        "id",
+        "ordered_stop_ids",
+        "route"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "ordered_stop_ids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "minItems": 1
+        },
+        "route": {
+          "type": "object",
+          "required": [
+            "segments"
+          ],
+          "properties": {
+            "segments": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/segment"
+              },
+              "minItems": 1
+            }
+          }
+        }
+      }
+    },
+    "pedestrianRoute": {
+      "type": "object",
+      "required": [
+        "id",
+        "label",
+        "mode",
+        "total_distance_km",
+        "total_duration_minutes",
+        "segments"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1
+        },
+        "mode": {
+          "const": "pedestrian"
+        },
+        "total_distance_km": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "total_duration_minutes": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "segments": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/segment"
+          },
+          "minItems": 1
+        }
+      }
+    },
+    "scenarioOutcome": {
+      "type": "object",
+      "required": [
+        "outcome_id",
+        "mode",
+        "policy_config_version",
+        "snapshot_id",
+        "allowed_option_ids",
+        "expected_selected_option_id",
+        "expected_action",
+        "constraint_expectation",
+        "expected_kpi_directions"
+      ],
+      "properties": {
+        "outcome_id": {
+          "$ref": "#/$defs/id"
+        },
+        "mode": {
+          "enum": [
+            "delivery",
+            "pedestrian",
+            "construction_demo"
+          ]
+        },
+        "policy_config_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "snapshot_id": {
+          "$ref": "#/$defs/id"
+        },
+        "active_option_id": {
+          "$ref": "#/$defs/id"
+        },
+        "preference": {
+          "enum": [
+            "balanced",
+            "cooler",
+            "faster"
+          ]
+        },
+        "allowed_option_ids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "minItems": 1
+        },
+        "expected_selected_option_id": {
+          "$ref": "#/$defs/id"
+        },
+        "expected_action": {
+          "enum": [
+            "REPLAN_DELIVERIES",
+            "KEEP_CURRENT_PLAN",
+            "SELECT_ALTERNATIVE_ROUTE",
+            "REPLAN_PEDESTRIAN_ROUTE",
+            "RESCHEDULE_CONSTRUCTION_DEMO"
+          ]
+        },
+        "constraint_expectation": {
+          "enum": [
+            "valid",
+            "invalid"
+          ]
+        },
+        "expected_kpi_directions": {
+          "type": "object",
+          "required": [],
+          "properties": {},
+          "additionalProperties": {
+            "$ref": "#/$defs/kpiDirection"
+          },
+          "minProperties": 1
+        }
+      }
+    },
+    "scenarioManifest": {
+      "type": "object",
+      "required": [
+        "schema_version",
+        "policy_config_version",
+        "geographic_bounds",
+        "scenario_files",
+        "scenarios"
+      ],
+      "properties": {
+        "schema_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "policy_config_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "geographic_bounds": {
+          "$ref": "#/$defs/geographicBounds"
+        },
+        "scenario_files": {
+          "type": "object",
+          "required": [],
+          "properties": {},
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minProperties": 1
+        },
+        "scenarios": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "scenario_id",
+              "mode",
+              "data_kind",
+              "thermal_snapshot_ids",
+              "expected_outcomes"
+            ],
+            "properties": {
+              "scenario_id": {
+                "$ref": "#/$defs/id"
+              },
+              "mode": {
+                "enum": [
+                  "delivery",
+                  "pedestrian",
+                  "construction_demo"
+                ]
+              },
+              "data_kind": {
+                "const": "simulated"
+              },
+              "thermal_snapshot_ids": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/id"
+                },
+                "minItems": 1
+              },
+              "expected_outcomes": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/scenarioOutcome"
+                },
+                "minItems": 1
+              }
+            }
+          },
+          "minItems": 3
+        }
+      }
+    },
+    "deliveryFixture": {
+      "type": "object",
+      "required": [
+        "scenario_id",
+        "data_kind",
+        "timezone",
+        "driver",
+        "depot",
+        "planned_start",
+        "stops",
+        "baseline_plan_id",
+        "candidate_plans"
+      ],
+      "properties": {
+        "scenario_id": {
+          "$ref": "#/$defs/id"
+        },
+        "data_kind": {
+          "const": "simulated"
+        },
+        "timezone": {
+          "type": "string",
+          "minLength": 1
+        },
+        "driver": {
+          "type": "object",
+          "required": [
+            "id",
+            "name"
+          ],
+          "properties": {
+            "id": {
+              "$ref": "#/$defs/id"
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "depot": {
+          "type": "object",
+          "required": [
+            "id",
+            "name",
+            "latitude",
+            "longitude"
+          ],
+          "properties": {
+            "id": {
+              "$ref": "#/$defs/id"
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "latitude": {
+              "type": "number",
+              "minimum": -90,
+              "maximum": 90
+            },
+            "longitude": {
+              "type": "number",
+              "minimum": -180,
+              "maximum": 180
+            }
+          }
+        },
+        "planned_start": {
+          "$ref": "#/$defs/timestamp"
+        },
+        "stops": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/deliveryStop"
+          },
+          "minItems": 4,
+          "maxItems": 6
+        },
+        "baseline_plan_id": {
+          "$ref": "#/$defs/id"
+        },
+        "candidate_plans": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/deliveryPlan"
+          },
+          "minItems": 2,
+          "maxItems": 3
+        }
+      }
+    },
+    "pedestrianFixture": {
+      "type": "object",
+      "required": [
+        "scenario_id",
+        "data_kind",
+        "timezone",
+        "origin",
+        "destination",
+        "candidate_routes"
+      ],
+      "properties": {
+        "scenario_id": {
+          "$ref": "#/$defs/id"
+        },
+        "data_kind": {
+          "const": "simulated"
+        },
+        "timezone": {
+          "type": "string",
+          "minLength": 1
+        },
+        "origin": {
+          "$ref": "#/$defs/coordinate"
+        },
+        "destination": {
+          "$ref": "#/$defs/coordinate"
+        },
+        "candidate_routes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/pedestrianRoute"
+          },
+          "minItems": 3,
+          "maxItems": 3
+        }
+      }
+    },
+    "constructionTask": {
+      "type": "object",
+      "required": [
+        "id",
+        "name",
+        "task_type",
+        "indoor_outdoor",
+        "planned_start",
+        "duration_minutes",
+        "priority"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "task_type": {
+          "type": "string",
+          "minLength": 1
+        },
+        "indoor_outdoor": {
+          "enum": [
+            "indoor",
+            "outdoor"
+          ]
+        },
+        "planned_start": {
+          "$ref": "#/$defs/timestamp"
+        },
+        "duration_minutes": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "priority": {
+          "enum": [
+            "critical",
+            "high",
+            "normal",
+            "low"
+          ]
+        }
+      }
+    },
+    "constructionFixture": {
+      "type": "object",
+      "required": [
+        "scenario_id",
+        "data_kind",
+        "timezone",
+        "original_schedule_id",
+        "optimized_schedule_id",
+        "tasks",
+        "expected_conflict_task_ids",
+        "optimized_schedule"
+      ],
+      "properties": {
+        "scenario_id": {
+          "$ref": "#/$defs/id"
+        },
+        "data_kind": {
+          "const": "simulated"
+        },
+        "timezone": {
+          "type": "string",
+          "minLength": 1
+        },
+        "original_schedule_id": {
+          "$ref": "#/$defs/id"
+        },
+        "optimized_schedule_id": {
+          "$ref": "#/$defs/id"
+        },
+        "tasks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/constructionTask"
+          },
+          "minItems": 1
+        },
+        "expected_conflict_task_ids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "minItems": 1
+        },
+        "optimized_schedule": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "task_id",
+              "planned_start"
+            ],
+            "properties": {
+              "task_id": {
+                "$ref": "#/$defs/id"
+              },
+              "planned_start": {
+                "$ref": "#/$defs/timestamp"
+              }
+            }
+          },
+          "minItems": 1
+        }
+      }
+    },
+    "thermalFixture": {
+      "type": "object",
+      "required": [
+        "data_kind",
+        "snapshots"
+      ],
+      "properties": {
+        "data_kind": {
+          "const": "simulated"
+        },
+        "snapshots": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/thermalSnapshot"
+          },
+          "minItems": 1
+        }
+      }
+    },
+    "range": {
+      "type": "object",
+      "required": [
+        "lower",
+        "upper"
+      ],
+      "properties": {
+        "lower": {
+          "type": "number"
+        },
+        "upper": {
+          "type": "number"
+        }
+      }
+    },
+    "profile": {
+      "type": "object",
+      "required": [
+        "walking_time",
+        "thermal_exposure",
+        "distance"
+      ],
+      "properties": {
+        "walking_time": {
+          "type": "number",
+          "minimum": 0
+        },
+        "thermal_exposure": {
+          "type": "number",
+          "minimum": 0
+        },
+        "distance": {
+          "type": "number",
+          "minimum": 0
+        }
+      }
+    },
+    "policyConfig": {
+      "type": "object",
+      "required": [
+        "policy_config_version",
+        "timezone",
+        "thermal_risk",
+        "delivery",
+        "pedestrian",
+        "providers"
+      ],
+      "properties": {
+        "policy_config_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "timezone": {
+          "type": "string",
+          "minLength": 1
+        },
+        "thermal_risk": {
+          "type": "object",
+          "required": [
+            "high_heat_risk_threshold",
+            "thermal_change_threshold",
+            "reference_ranges",
+            "component_weights"
+          ],
+          "properties": {
+            "high_heat_risk_threshold": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "thermal_change_threshold": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 1
+            },
+            "reference_ranges": {
+              "type": "object",
+              "required": [
+                "temperature_c",
+                "apparent_temperature_c",
+                "heat_index_c",
+                "wet_bulb_temperature_c"
+              ],
+              "properties": {},
+              "additionalProperties": {
+                "$ref": "#/$defs/range"
+              }
+            },
+            "component_weights": {
+              "type": "object",
+              "required": [
+                "temperature_c",
+                "apparent_temperature_c",
+                "heat_index_c",
+                "wet_bulb_temperature_c"
+              ],
+              "properties": {},
+              "additionalProperties": {
+                "type": "number",
+                "minimum": 0
+              }
+            }
+          }
+        },
+        "delivery": {
+          "type": "object",
+          "required": [
+            "max_delivery_delay_minutes",
+            "max_delivery_extra_travel_minutes",
+            "max_delivery_detour_percent",
+            "material_improvement_percent",
+            "cost_weights"
+          ],
+          "properties": {
+            "max_delivery_delay_minutes": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "max_delivery_extra_travel_minutes": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "max_delivery_detour_percent": {
+              "type": "number",
+              "minimum": 0
+            },
+            "material_improvement_percent": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 100
+            },
+            "cost_weights": {
+              "type": "object",
+              "required": [
+                "travel_time",
+                "thermal_exposure",
+                "delivery_delay",
+                "distance",
+                "priority_penalty"
+              ],
+              "properties": {},
+              "additionalProperties": {
+                "type": "number",
+                "minimum": 0
+              }
+            }
+          }
+        },
+        "pedestrian": {
+          "type": "object",
+          "required": [
+            "max_detour_percent",
+            "material_improvement_percent",
+            "profiles"
+          ],
+          "properties": {
+            "max_detour_percent": {
+              "type": "number",
+              "minimum": 0
+            },
+            "material_improvement_percent": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 100
+            },
+            "profiles": {
+              "type": "object",
+              "required": [
+                "balanced",
+                "cooler",
+                "faster"
+              ],
+              "properties": {},
+              "additionalProperties": {
+                "$ref": "#/$defs/profile"
+              }
+            }
+          }
+        },
+        "providers": {
+          "type": "object",
+          "required": [
+            "thermal_timeout_seconds",
+            "routing_timeout_seconds",
+            "llm_timeout_seconds"
+          ],
+          "properties": {},
+          "additionalProperties": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 60
+          }
+        }
+      }
+    }
+  },
+  "fixture_refs": {
+    "scenario_manifest": "#/$defs/scenarioManifest",
+    "delivery_demo": "#/$defs/deliveryFixture",
+    "pedestrian_demo": "#/$defs/pedestrianFixture",
+    "construction_demo": "#/$defs/constructionFixture",
+    "cached_thermal_demo": "#/$defs/thermalFixture",
+    "mvp_policy_config": "#/$defs/policyConfig"
+  }
+}

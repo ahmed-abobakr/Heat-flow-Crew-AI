@@ -1,0 +1,117 @@
+{
+  "data_kind": "simulated",
+  "snapshots": [
+    {
+      "id": "delivery_thermal_initial",
+      "scenario_id": "delivery_cairo_morning",
+      "source": "MockThermalProvider",
+      "freshness": "simulated",
+      "observation_time": "2026-08-22T08:00:00Z",
+      "retrieved_at": "2026-08-22T08:05:00Z",
+      "affected_candidate_ids": ["delivery_plan_baseline", "delivery_plan_replanned"],
+      "conditions": [
+        {"latitude": 30.0380, "longitude": 31.2310, "timestamp": "2026-08-22T08:07:00Z", "temperature_c": 35.0, "apparent_temperature_c": 37.0, "heat_index_c": 38.0, "wet_bulb_temperature_c": 25.0},
+        {"latitude": 30.0465, "longitude": 31.2330, "timestamp": "2026-08-22T08:24:00Z", "temperature_c": 42.0, "apparent_temperature_c": 48.0, "heat_index_c": 50.0, "wet_bulb_temperature_c": 30.5},
+        {"latitude": 30.0465, "longitude": 31.2330, "timestamp": "2026-08-22T09:36:00Z", "temperature_c": 35.0, "apparent_temperature_c": 37.0, "heat_index_c": 38.0, "wet_bulb_temperature_c": 25.0},
+        {"latitude": 30.0580, "longitude": 31.2230, "timestamp": "2026-08-22T08:45:00Z", "temperature_c": 42.0, "apparent_temperature_c": 48.0, "heat_index_c": 50.0, "wet_bulb_temperature_c": 30.5},
+        {"latitude": 30.0580, "longitude": 31.2230, "timestamp": "2026-08-22T09:12:00Z", "temperature_c": 35.0, "apparent_temperature_c": 37.0, "heat_index_c": 38.0, "wet_bulb_temperature_c": 25.0},
+        {"latitude": 30.0385, "longitude": 31.2105, "timestamp": "2026-08-22T08:43:00Z", "temperature_c": 35.0, "apparent_temperature_c": 37.0, "heat_index_c": 38.0, "wet_bulb_temperature_c": 25.0},
+        {"latitude": 30.0385, "longitude": 31.2105, "timestamp": "2026-08-22T09:15:00Z", "temperature_c": 35.0, "apparent_temperature_c": 37.0, "heat_index_c": 38.0, "wet_bulb_temperature_c": 25.0},
+        {"latitude": 30.0420, "longitude": 31.2250, "timestamp": "2026-08-22T08:23:00Z", "temperature_c": 35.0, "apparent_temperature_c": 37.0, "heat_index_c": 38.0, "wet_bulb_temperature_c": 25.0},
+        {"latitude": 30.0420, "longitude": 31.2250, "timestamp": "2026-08-22T09:11:00Z", "temperature_c": 35.0, "apparent_temperature_c": 37.0, "heat_index_c": 38.0, "wet_bulb_temperature_c": 25.0},
+        {"latitude": 30.0420, "longitude": 31.2250, "timestamp": "2026-08-22T09:36:00Z", "temperature_c": 35.0, "apparent_temperature_c": 37.0, "heat_index_c": 38.0, "wet_bulb_temperature_c": 25.0}
+      ]
+    },
+    {
+      "id": "delivery_thermal_changed",
+      "scenario_id": "delivery_cairo_morning",
+      "source": "MockThermalProvider",
+      "freshness": "simulated",
+      "observation_time": "2026-08-22T08:50:00Z",
+      "retrieved_at": "2026-08-22T08:50:00Z",
+      "affected_candidate_ids": ["delivery_plan_baseline", "delivery_plan_cooler"],
+      "conditions": [
+        {"latitude": 30.0380, "longitude": 31.2310, "timestamp": "2026-08-22T08:07:00Z", "temperature_c": 35.0, "apparent_temperature_c": 37.0, "heat_index_c": 38.0, "wet_bulb_temperature_c": 25.0},
+        {"latitude": 30.0465, "longitude": 31.2330, "timestamp": "2026-08-22T08:24:00Z", "temperature_c": 35.0, "apparent_temperature_c": 37.0, "heat_index_c": 38.0, "wet_bulb_temperature_c": 25.0},
+        {"latitude": 30.0465, "longitude": 31.2330, "timestamp": "2026-08-22T09:36:00Z", "temperature_c": 35.0, "apparent_temperature_c": 37.0, "heat_index_c": 38.0, "wet_bulb_temperature_c": 25.0},
+        {"latitude": 30.0580, "longitude": 31.2230, "timestamp": "2026-08-22T08:45:00Z", "temperature_c": 35.0, "apparent_temperature_c": 37.0, "heat_index_c": 38.0, "wet_bulb_temperature_c": 25.0},
+        {"latitude": 30.0580, "longitude": 31.2230, "timestamp": "2026-08-22T09:12:00Z", "temperature_c": 35.0, "apparent_temperature_c": 37.0, "heat_index_c": 38.0, "wet_bulb_temperature_c": 25.0},
+        {"latitude": 30.0385, "longitude": 31.2105, "timestamp": "2026-08-22T08:43:00Z", "temperature_c": 42.0, "apparent_temperature_c": 48.0, "heat_index_c": 50.0, "wet_bulb_temperature_c": 30.5},
+        {"latitude": 30.0385, "longitude": 31.2105, "timestamp": "2026-08-22T09:15:00Z", "temperature_c": 42.0, "apparent_temperature_c": 48.0, "heat_index_c": 50.0, "wet_bulb_temperature_c": 30.5},
+        {"latitude": 30.0385, "longitude": 31.2105, "timestamp": "2026-08-22T09:31:00Z", "temperature_c": 35.0, "apparent_temperature_c": 37.0, "heat_index_c": 38.0, "wet_bulb_temperature_c": 25.0},
+        {"latitude": 30.0420, "longitude": 31.2250, "timestamp": "2026-08-22T08:23:00Z", "temperature_c": 35.0, "apparent_temperature_c": 37.0, "heat_index_c": 38.0, "wet_bulb_temperature_c": 25.0},
+        {"latitude": 30.0420, "longitude": 31.2250, "timestamp": "2026-08-22T09:11:00Z", "temperature_c": 35.0, "apparent_temperature_c": 37.0, "heat_index_c": 38.0, "wet_bulb_temperature_c": 25.0}
+      ]
+    },
+    {
+      "id": "delivery_thermal_minor_change",
+      "scenario_id": "delivery_cairo_morning",
+      "source": "MockThermalProvider",
+      "freshness": "simulated",
+      "observation_time": "2026-08-22T09:10:00Z",
+      "retrieved_at": "2026-08-22T09:10:00Z",
+      "affected_candidate_ids": [],
+      "conditions": [
+        {"latitude": 30.0380, "longitude": 31.2310, "timestamp": "2026-08-22T08:07:00Z", "temperature_c": 35.1, "apparent_temperature_c": 37.1, "heat_index_c": 38.1, "wet_bulb_temperature_c": 25.0},
+        {"latitude": 30.0465, "longitude": 31.2330, "timestamp": "2026-08-22T08:24:00Z", "temperature_c": 35.0, "apparent_temperature_c": 37.0, "heat_index_c": 38.0, "wet_bulb_temperature_c": 25.0},
+        {"latitude": 30.0465, "longitude": 31.2330, "timestamp": "2026-08-22T09:36:00Z", "temperature_c": 35.0, "apparent_temperature_c": 37.0, "heat_index_c": 38.0, "wet_bulb_temperature_c": 25.0},
+        {"latitude": 30.0580, "longitude": 31.2230, "timestamp": "2026-08-22T08:45:00Z", "temperature_c": 35.0, "apparent_temperature_c": 37.0, "heat_index_c": 38.0, "wet_bulb_temperature_c": 25.0},
+        {"latitude": 30.0580, "longitude": 31.2230, "timestamp": "2026-08-22T09:12:00Z", "temperature_c": 35.0, "apparent_temperature_c": 37.0, "heat_index_c": 38.0, "wet_bulb_temperature_c": 25.0},
+        {"latitude": 30.0385, "longitude": 31.2105, "timestamp": "2026-08-22T08:43:00Z", "temperature_c": 42.0, "apparent_temperature_c": 48.0, "heat_index_c": 50.0, "wet_bulb_temperature_c": 30.5},
+        {"latitude": 30.0385, "longitude": 31.2105, "timestamp": "2026-08-22T09:15:00Z", "temperature_c": 42.0, "apparent_temperature_c": 48.0, "heat_index_c": 50.0, "wet_bulb_temperature_c": 30.5},
+        {"latitude": 30.0385, "longitude": 31.2105, "timestamp": "2026-08-22T09:31:00Z", "temperature_c": 35.0, "apparent_temperature_c": 37.0, "heat_index_c": 38.0, "wet_bulb_temperature_c": 25.0},
+        {"latitude": 30.0420, "longitude": 31.2250, "timestamp": "2026-08-22T08:23:00Z", "temperature_c": 35.0, "apparent_temperature_c": 37.0, "heat_index_c": 38.0, "wet_bulb_temperature_c": 25.0},
+        {"latitude": 30.0420, "longitude": 31.2250, "timestamp": "2026-08-22T09:11:00Z", "temperature_c": 35.0, "apparent_temperature_c": 37.0, "heat_index_c": 38.0, "wet_bulb_temperature_c": 25.0}
+      ]
+    },
+    {
+      "id": "pedestrian_thermal_initial",
+      "scenario_id": "pedestrian_cairo_walk",
+      "source": "MockThermalProvider",
+      "freshness": "simulated",
+      "observation_time": "2026-08-22T11:00:00Z",
+      "retrieved_at": "2026-08-22T11:05:00Z",
+      "affected_candidate_ids": ["walk_route_fastest"],
+      "conditions": [
+        {"latitude": 30.0438, "longitude": 31.2312, "timestamp": "2026-08-22T11:05:00Z", "temperature_c": 41.0, "apparent_temperature_c": 47.0, "heat_index_c": 49.0, "wet_bulb_temperature_c": 30.0},
+        {"latitude": 30.0480, "longitude": 31.2300, "timestamp": "2026-08-22T11:06:00Z", "temperature_c": 36.0, "apparent_temperature_c": 39.0, "heat_index_c": 40.0, "wet_bulb_temperature_c": 26.0},
+        {"latitude": 30.0400, "longitude": 31.2290, "timestamp": "2026-08-22T11:08:00Z", "temperature_c": 33.0, "apparent_temperature_c": 34.0, "heat_index_c": 35.0, "wet_bulb_temperature_c": 24.0},
+        {"latitude": 30.0422, "longitude": 31.2248, "timestamp": "2026-08-22T11:12:00Z", "temperature_c": 35.0, "apparent_temperature_c": 37.0, "heat_index_c": 38.0, "wet_bulb_temperature_c": 25.0},
+        {"latitude": 30.0422, "longitude": 31.2248, "timestamp": "2026-08-22T11:14:00Z", "temperature_c": 35.0, "apparent_temperature_c": 37.0, "heat_index_c": 38.0, "wet_bulb_temperature_c": 25.0},
+        {"latitude": 30.0422, "longitude": 31.2248, "timestamp": "2026-08-22T11:17:00Z", "temperature_c": 35.0, "apparent_temperature_c": 37.0, "heat_index_c": 38.0, "wet_bulb_temperature_c": 25.0}
+      ]
+    },
+    {
+      "id": "pedestrian_thermal_changed",
+      "scenario_id": "pedestrian_cairo_walk",
+      "source": "MockThermalProvider",
+      "freshness": "simulated",
+      "observation_time": "2026-08-22T11:05:00Z",
+      "retrieved_at": "2026-08-22T11:05:00Z",
+      "affected_candidate_ids": ["walk_route_fastest", "walk_route_balanced"],
+      "conditions": [
+        {"latitude": 30.0438, "longitude": 31.2312, "timestamp": "2026-08-22T11:05:00Z", "temperature_c": 43.0, "apparent_temperature_c": 48.0, "heat_index_c": 50.0, "wet_bulb_temperature_c": 30.5},
+        {"latitude": 30.0480, "longitude": 31.2300, "timestamp": "2026-08-22T11:06:00Z", "temperature_c": 43.0, "apparent_temperature_c": 48.0, "heat_index_c": 50.0, "wet_bulb_temperature_c": 30.5},
+        {"latitude": 30.0400, "longitude": 31.2290, "timestamp": "2026-08-22T11:08:00Z", "temperature_c": 33.0, "apparent_temperature_c": 34.0, "heat_index_c": 35.0, "wet_bulb_temperature_c": 24.0},
+                {"latitude": 30.0422, "longitude": 31.2248, "timestamp": "2026-08-22T11:12:00Z", "temperature_c": 43.0, "apparent_temperature_c": 48.0, "heat_index_c": 50.0, "wet_bulb_temperature_c": 30.5},
+        {"latitude": 30.0422, "longitude": 31.2248, "timestamp": "2026-08-22T11:14:00Z", "temperature_c": 35.0, "apparent_temperature_c": 37.0, "heat_index_c": 38.0, "wet_bulb_temperature_c": 25.0},
+        {"latitude": 30.0422, "longitude": 31.2248, "timestamp": "2026-08-22T11:17:00Z", "temperature_c": 35.0, "apparent_temperature_c": 37.0, "heat_index_c": 38.0, "wet_bulb_temperature_c": 25.0}
+      ]
+    },
+    {
+      "id": "construction_thermal_forecast",
+      "scenario_id": "construction_site_a",
+      "source": "MockThermalProvider",
+      "freshness": "simulated",
+      "observation_time": "2026-08-22T12:00:00Z",
+      "retrieved_at": "2026-08-22T07:00:00Z",
+      "affected_candidate_ids": ["construction_schedule_original"],
+      "conditions": [
+        {"latitude": 30.0500, "longitude": 31.2400, "timestamp": "2026-08-22T08:00:00Z", "temperature_c": 34.0, "apparent_temperature_c": 36.0, "heat_index_c": 37.0, "wet_bulb_temperature_c": 25.0},
+        {"latitude": 30.0500, "longitude": 31.2400, "timestamp": "2026-08-22T12:00:00Z", "temperature_c": 43.0, "apparent_temperature_c": 48.0, "heat_index_c": 50.0, "wet_bulb_temperature_c": 30.5},
+        {"latitude": 30.0500, "longitude": 31.2400, "timestamp": "2026-08-22T14:00:00Z", "temperature_c": 42.0, "apparent_temperature_c": 47.0, "heat_index_c": 49.0, "wet_bulb_temperature_c": 30.0},
+        {"latitude": 30.0500, "longitude": 31.2400, "timestamp": "2026-08-22T15:30:00Z", "temperature_c": 36.0, "apparent_temperature_c": 38.0, "heat_index_c": 39.0, "wet_bulb_temperature_c": 26.0}
+      ]
+    }
+  ]
+}

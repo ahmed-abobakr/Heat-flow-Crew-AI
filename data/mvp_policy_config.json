@@ -1,0 +1,47 @@
+{
+  "policy_config_version": "1.0.0",
+  "timezone": "Africa/Cairo",
+  "thermal_risk": {
+    "high_heat_risk_threshold": 0.7,
+    "thermal_change_threshold": 0.15,
+    "reference_ranges": {
+      "temperature_c": {"lower": 30.0, "upper": 42.0},
+      "apparent_temperature_c": {"lower": 31.0, "upper": 48.0},
+      "heat_index_c": {"lower": 31.0, "upper": 50.0},
+      "wet_bulb_temperature_c": {"lower": 22.0, "upper": 31.0}
+    },
+    "component_weights": {
+      "temperature_c": 0.2,
+      "apparent_temperature_c": 0.35,
+      "heat_index_c": 0.35,
+      "wet_bulb_temperature_c": 0.1
+    }
+  },
+  "delivery": {
+    "max_delivery_delay_minutes": 0,
+    "max_delivery_extra_travel_minutes": 12,
+    "max_delivery_detour_percent": 20.0,
+    "material_improvement_percent": 8.0,
+    "cost_weights": {
+      "travel_time": 0.2,
+      "thermal_exposure": 0.45,
+      "delivery_delay": 0.2,
+      "distance": 0.05,
+      "priority_penalty": 0.1
+    }
+  },
+  "pedestrian": {
+    "max_detour_percent": 35.0,
+    "material_improvement_percent": 6.0,
+    "profiles": {
+      "balanced": {"walking_time": 0.25, "thermal_exposure": 0.6, "distance": 0.15},
+      "cooler": {"walking_time": 0.2, "thermal_exposure": 0.65, "distance": 0.15},
+      "faster": {"walking_time": 0.65, "thermal_exposure": 0.2, "distance": 0.15}
+    }
+  },
+  "providers": {
+    "thermal_timeout_seconds": 8,
+    "routing_timeout_seconds": 8,
+    "llm_timeout_seconds": 15
+  }
+}

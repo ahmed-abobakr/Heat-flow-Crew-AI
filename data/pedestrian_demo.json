@@ -1,0 +1,42 @@
+{
+  "scenario_id": "pedestrian_cairo_walk",
+  "data_kind": "simulated",
+  "timezone": "Africa/Cairo",
+  "origin": {"name": "Tahrir Square", "latitude": 30.0444, "longitude": 31.2357},
+  "destination": {"name": "Cairo Opera House", "latitude": 30.0422, "longitude": 31.2248},
+  "candidate_routes": [
+    {
+      "id": "walk_route_fastest",
+      "label": "Fastest Route",
+      "mode": "pedestrian",
+      "total_distance_km": 0.9,
+      "total_duration_minutes": 12,
+      "segments": [
+        {"id": "fastest_01", "start": [30.0444, 31.2357], "end": [30.0438, 31.2312], "distance_km": 0.4, "duration_minutes": 5, "estimated_start": "2026-08-22T11:00:00Z", "estimated_end": "2026-08-22T11:05:00Z"},
+        {"id": "fastest_02", "start": [30.0438, 31.2312], "end": [30.0422, 31.2248], "distance_km": 0.5, "duration_minutes": 7, "estimated_start": "2026-08-22T11:05:00Z", "estimated_end": "2026-08-22T11:12:00Z"}
+      ]
+    },
+    {
+      "id": "walk_route_balanced",
+      "label": "Balanced Route",
+      "mode": "pedestrian",
+      "total_distance_km": 1.0,
+      "total_duration_minutes": 14,
+      "segments": [
+                {"id": "balanced_01", "start": [30.0444, 31.2357], "end": [30.0480, 31.2300], "distance_km": 0.5, "duration_minutes": 6, "estimated_start": "2026-08-22T11:00:00Z", "estimated_end": "2026-08-22T11:06:00Z"},
+                {"id": "balanced_02", "start": [30.0480, 31.2300], "end": [30.0422, 31.2248], "distance_km": 0.5, "duration_minutes": 8, "estimated_start": "2026-08-22T11:06:00Z", "estimated_end": "2026-08-22T11:14:00Z"}
+      ]
+    },
+    {
+      "id": "walk_route_coolest",
+      "label": "Coolest Route",
+      "mode": "pedestrian",
+      "total_distance_km": 1.18,
+      "total_duration_minutes": 17,
+      "segments": [
+        {"id": "coolest_01", "start": [30.0444, 31.2357], "end": [30.0400, 31.2290], "distance_km": 0.6, "duration_minutes": 8, "estimated_start": "2026-08-22T11:00:00Z", "estimated_end": "2026-08-22T11:08:00Z"},
+        {"id": "coolest_02", "start": [30.0400, 31.2290], "end": [30.0422, 31.2248], "distance_km": 0.58, "duration_minutes": 9, "estimated_start": "2026-08-22T11:08:00Z", "estimated_end": "2026-08-22T11:17:00Z"}
+      ]
+    }
+  ]
+}
