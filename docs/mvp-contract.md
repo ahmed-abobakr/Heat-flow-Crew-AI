@@ -1,7 +1,7 @@
 # HeatFlow AI — MVP Contract
 
-**Contract version:** 1.0.0  
-**Policy configuration version:** 1.0.0  
+**Contract version:** 1.1.0
+**Policy configuration version:** 1.1.0
 **Scenario manifest:** `data/scenario_manifest.json`  
 **Status:** Approved and frozen (HF-01)  
 **Prepared date:** 2026-08-22  
@@ -58,6 +58,7 @@ The binding numerical values are stored in `data/mvp_policy_config.json`. These 
 | Pedestrian replan | Replace the active route only when an eligible alternative improves the configured objective by at least 6%. |
 | High heat | A segment counts toward high-heat minutes at normalized thermal risk `>= 0.70`. |
 | Material thermal change | Re-evaluation is requested only when a route-relevant normalized-risk change is `>= 0.15`. |
+| Thermal matching | Segment midpoint matching permits samples within 2.0 km and 30 minutes; the nearest deterministic spatial/time sample wins. |
 | Preferences | `Cooler` gives exposure greater influence than `Faster`; `Faster` gives time greater influence than `Cooler`; `Balanced` remains between them. |
 
 ## Fixed scenarios and approved expectations
@@ -86,7 +87,7 @@ These expected results are the binding scenario contract. They are not LLM answe
 
 ## Canonical policy configuration paths
 
-The approved concepts in the HF-01 specification are represented by these versioned JSON paths: `thermal_risk.high_heat_risk_threshold`, `thermal_risk.thermal_change_threshold`, `thermal_risk.component_weights`, `delivery.max_delivery_delay_minutes`, `delivery.max_delivery_extra_travel_minutes`, `delivery.max_delivery_detour_percent`, `delivery.material_improvement_percent`, `delivery.cost_weights`, `pedestrian.max_detour_percent`, `pedestrian.material_improvement_percent`, `pedestrian.profiles`, and `providers.{thermal,routing,llm}_timeout_seconds`. These paths are the configuration contract for HF-02 onward; they must not be duplicated as UI or prompt constants.
+The approved concepts in the HF-01 specification are represented by these versioned JSON paths: `thermal_risk.high_heat_risk_threshold`, `thermal_risk.thermal_change_threshold`, `thermal_risk.spatial_match_tolerance_km`, `thermal_risk.temporal_match_tolerance_minutes`, `thermal_risk.component_weights`, `delivery.max_delivery_delay_minutes`, `delivery.max_delivery_extra_travel_minutes`, `delivery.max_delivery_detour_percent`, `delivery.material_improvement_percent`, `delivery.cost_weights`, `pedestrian.max_detour_percent`, `pedestrian.material_improvement_percent`, `pedestrian.profiles`, and `providers.{thermal,routing,llm}_timeout_seconds`. These paths are the configuration contract for HF-02 onward; they must not be duplicated as UI or prompt constants.
 
 ## Thermal normalization strategy
 
@@ -117,5 +118,6 @@ The exact user-facing strings are in `docs/approved-ui-copy.md`.
 |---|---|---|---|---|---|
 | Scope and copy | Product Manager | Ahmed | Approved | 2026-08-23T13:00:00+03:00 | Scope and approved UI copy accepted |
 | Constraints, weights, and scenarios | Business Owner | Ahmed | Approved | 2026-08-23T13:05:00+03:00 | Policy configuration v1.0.0 and scenario outcomes accepted |
+| HF-05 spatial/time matching policy | Business Owner / Technical Lead | Ahmed | Approved | 2026-08-24T10:48:52+03:00 | Policy configuration v1.1.0 adds 2.0 km / 30-minute deterministic segment matching. |
 | Data contract and reproducibility | Technical Lead | Ahmed | Approved | 2026-08-23T13:10:00+03:00 | Offline fixture contract accepted |
 | Fixture test plan | Senior QA Developer | Ahmed | Approved | 2026-08-23T13:15:00+03:00 | Local-only validation evidence accepted |

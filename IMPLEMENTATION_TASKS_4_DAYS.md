@@ -168,22 +168,25 @@ A task is complete only when its code is reviewed by the TL, its stated acceptan
 
 **Description:** Produce explainable numerical metrics that make heat essential to route ranking.
 
+**Detailed specification:** [HF-05 detailed specification](HF-05_DETAILED_TASK_SPECIFICATION.md)
+
 **Specification:**
 
-- Document a configurable relative-risk formula based on available temperature, apparent temperature, heat index and/or wet-bulb data.
-- Normalize risk into a documented bounded range; choose explicit thresholds for `high-heat minutes`.
-- Calculate each segment as `normalized thermal risk × segment duration`; aggregate route exposure and high-heat duration.
-- Match thermal conditions to route segments by coordinate/time deterministically; define a predictable nearest-sample fallback.
-- Return metric breakdowns suitable for UI/explanations, including source/freshness references.
+- Implement the approved bounded, component-weighted relative-risk formula using only available normalized thermal measures.
+- Use the versioned high-heat threshold and approved spatial/time matching tolerances; unscorable data is explicit, never treated as cool.
+- Calculate duration-weighted segment exposure, route exposure, and high-heat minutes with traceable sampled conditions.
+- Return immutable typed breakdowns that preserve snapshot ID, source, freshness, observation/retrieval times, formula/configuration version, and missing-data status.
+- Keep risk/exposure engines pure and deterministic: no provider calls, UI, CrewAI, optimization, policy authorization, or state mutation.
 
 **Acceptance criteria:**
 
-- Higher valid thermal inputs increase risk; longer segments increase exposure.
-- Route total equals the sum of segment exposure, with boundary/missing-data cases covered.
-- No LLM/CrewAI dependency exists in the engines.
-- Formula, units, defaults and non-medical limitation are documented.
+- Higher valid thermal inputs cannot lower risk; longer otherwise-identical segments increase exposure.
+- Route exposure equals the sum of scoreable segment exposure; incomplete routes expose their unscored segment IDs/reasons and cannot silently win optimization.
+- Repeated identical inputs yield identical risk, matching, exposure, high-heat minutes, and breakdown ordering.
+- No LLM/CrewAI, Gradio, HTTP/provider, optimizer, policy, settings-secret, or mutable-session dependency exists in the engines.
+- Formula, units, thresholds, matching behavior, configuration version, and non-medical limitation are documented and tested offline.
 
-**Deliverables:** `thermal_risk` and `route_exposure` engines, formula documentation, unit tests.
+**Deliverables:** typed risk/exposure DTOs, `thermal_risk` and `route_exposure` engines, formula/matching documentation, offline unit tests.
 
 ## Day 1 exit review
 

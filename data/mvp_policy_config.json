@@ -1,9 +1,11 @@
 {
-  "policy_config_version": "1.0.0",
+  "policy_config_version": "1.1.0",
   "timezone": "Africa/Cairo",
   "thermal_risk": {
     "high_heat_risk_threshold": 0.7,
     "thermal_change_threshold": 0.15,
+    "spatial_match_tolerance_km": 2.0,
+    "temporal_match_tolerance_minutes": 30.0,
     "reference_ranges": {
       "temperature_c": {"lower": 30.0, "upper": 42.0},
       "apparent_temperature_c": {"lower": 31.0, "upper": 48.0},

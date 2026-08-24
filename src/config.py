@@ -43,6 +43,8 @@ class ThermalReferenceRangeSettings(BaseModel):
 class ThermalRiskSettings(BaseModel):
     high_heat_risk_threshold: float = Field(ge=0, le=1)
     thermal_change_threshold: float = Field(gt=0, le=1)
+    spatial_match_tolerance_km: float = Field(gt=0, le=100)
+    temporal_match_tolerance_minutes: float = Field(gt=0, le=1440)
     reference_ranges: dict[str, ThermalReferenceRangeSettings]
     component_weights: dict[str, float]
 
@@ -125,7 +127,7 @@ class Settings(BaseSettings):
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
     thermal_data_mode: Literal["auto", "demo", "live"] = "auto"
     routing_provider: Literal["demo", "external"] = "demo"
-    configuration_version: str = "1.0.0"
+    configuration_version: str = "1.1.0"
     timezone: str = "Africa/Cairo"
     cache_ttl_seconds: int = Field(default=300, gt=0, le=86_400)
     route_alternative_count: int = Field(default=3, ge=1, le=6)

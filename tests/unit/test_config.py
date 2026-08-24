@@ -37,9 +37,13 @@ def test_secret_values_are_redacted_in_settings_representation() -> None:
 
 @pytest.mark.parametrize(
     ("field", "value"),
-    [("cache_ttl_seconds", 0), ("route_alternative_count", 7)],
+    [
+        ("cache_ttl_seconds", 0),
+        ("route_alternative_count", 7),
+        ("thermal_risk", {"spatial_match_tolerance_km": 0}),
+    ],
 )
-def test_invalid_runtime_limits_are_rejected(field: str, value: int) -> None:
+def test_invalid_runtime_limits_are_rejected(field: str, value: object) -> None:
     with pytest.raises(ValidationError):
         settings_with(**{field: value})
 
@@ -103,6 +107,28 @@ def test_invalid_policy_weights_are_rejected(
 ) -> None:
     defaults = _policy_defaults()
     defaults[section][field] = invalid_weights
+    with pytest.raises(ValidationError):
+        Settings(**defaults)
+
+
+@pytest.mark.parametrize(
+    ("path", "value"),
+    [
+        (("spatial_match_tolerance_km",), float("nan")),
+        (("temporal_match_tolerance_minutes",), float("inf")),
+        (("reference_ranges", "temperature_c", "upper"), float("nan")),
+        (("component_weights", "temperature_c"), float("inf")),
+    ],
+)
+def test_non_finite_thermal_risk_configuration_is_rejected(
+    path: tuple[str, ...], value: float
+) -> None:
+    defaults = _policy_defaults()
+    target: object = defaults["thermal_risk"]
+    for key in path[:-1]:
+        target = target[key]  # type: ignore[index]
+    target[path[-1]] = value  # type: ignore[index]
+
     with pytest.raises(ValidationError):
         Settings(**defaults)
 

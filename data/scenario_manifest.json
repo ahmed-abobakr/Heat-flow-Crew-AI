@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "policy_config_version": "1.0.0",
+  "policy_config_version": "1.1.0",
   "geographic_bounds": {
     "min_latitude": 30.03,
     "max_latitude": 30.06,
@@ -28,7 +28,7 @@
         {
           "outcome_id": "delivery_initial",
           "mode": "delivery",
-          "policy_config_version": "1.0.0",
+          "policy_config_version": "1.1.0",
           "snapshot_id": "delivery_thermal_initial",
           "active_option_id": "delivery_plan_baseline",
           "allowed_option_ids": ["delivery_plan_baseline", "delivery_plan_cooler", "delivery_plan_replanned"],
@@ -45,7 +45,7 @@
         {
           "outcome_id": "delivery_after_change",
           "mode": "delivery",
-          "policy_config_version": "1.0.0",
+          "policy_config_version": "1.1.0",
           "snapshot_id": "delivery_thermal_changed",
           "active_option_id": "delivery_plan_cooler",
           "allowed_option_ids": ["delivery_plan_baseline", "delivery_plan_cooler", "delivery_plan_replanned"],
@@ -60,7 +60,7 @@
         {
           "outcome_id": "delivery_no_improvement",
           "mode": "delivery",
-          "policy_config_version": "1.0.0",
+          "policy_config_version": "1.1.0",
           "snapshot_id": "delivery_thermal_minor_change",
           "active_option_id": "delivery_plan_replanned",
           "allowed_option_ids": ["delivery_plan_baseline", "delivery_plan_cooler", "delivery_plan_replanned"],
@@ -82,7 +82,7 @@
         {
           "outcome_id": "pedestrian_balanced",
           "mode": "pedestrian",
-          "policy_config_version": "1.0.0",
+          "policy_config_version": "1.1.0",
           "snapshot_id": "pedestrian_thermal_initial",
           "preference": "balanced",
           "allowed_option_ids": ["walk_route_fastest", "walk_route_balanced", "walk_route_coolest"],
@@ -94,7 +94,7 @@
         {
           "outcome_id": "pedestrian_cooler",
           "mode": "pedestrian",
-          "policy_config_version": "1.0.0",
+          "policy_config_version": "1.1.0",
           "snapshot_id": "pedestrian_thermal_initial",
           "preference": "cooler",
           "allowed_option_ids": ["walk_route_fastest", "walk_route_balanced", "walk_route_coolest"],
@@ -106,7 +106,7 @@
         {
           "outcome_id": "pedestrian_faster",
           "mode": "pedestrian",
-          "policy_config_version": "1.0.0",
+          "policy_config_version": "1.1.0",
           "snapshot_id": "pedestrian_thermal_initial",
           "preference": "faster",
           "allowed_option_ids": ["walk_route_fastest", "walk_route_balanced", "walk_route_coolest"],
@@ -118,7 +118,7 @@
         {
           "outcome_id": "pedestrian_after_change",
           "mode": "pedestrian",
-          "policy_config_version": "1.0.0",
+          "policy_config_version": "1.1.0",
           "snapshot_id": "pedestrian_thermal_changed",
           "preference": "balanced",
           "active_option_id": "walk_route_balanced",
@@ -139,7 +139,7 @@
         {
           "outcome_id": "construction_demo",
           "mode": "construction_demo",
-          "policy_config_version": "1.0.0",
+          "policy_config_version": "1.1.0",
           "snapshot_id": "construction_thermal_forecast",
           "allowed_option_ids": ["construction_schedule_original", "construction_schedule_optimized"],
           "expected_selected_option_id": "construction_schedule_optimized",

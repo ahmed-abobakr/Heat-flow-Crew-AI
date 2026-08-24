@@ -824,6 +824,8 @@
           "required": [
             "high_heat_risk_threshold",
             "thermal_change_threshold",
+            "spatial_match_tolerance_km",
+            "temporal_match_tolerance_minutes",
             "reference_ranges",
             "component_weights"
           ],
@@ -837,6 +839,16 @@
               "type": "number",
               "exclusiveMinimum": 0,
               "maximum": 1
+            },
+            "spatial_match_tolerance_km": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 100
+            },
+            "temporal_match_tolerance_minutes": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 1440
             },
             "reference_ranges": {
               "type": "object",
