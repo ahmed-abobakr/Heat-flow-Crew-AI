@@ -49,6 +49,26 @@ def test_live_thermal_mode_requires_a_key() -> None:
         settings_with(thermal_data_mode="live")
 
 
+def test_live_thermal_mode_requires_an_endpoint() -> None:
+    with pytest.raises(ValidationError, match="FORTYGUARD_BASE_URL"):
+        settings_with(thermal_data_mode="live", fortyguard_api_key="configured-key")
+
+
+@pytest.mark.parametrize("url", ["http://fortyguard.example", "not-a-url"])
+def test_fortyguard_endpoint_must_be_an_absolute_https_url(url: str) -> None:
+    with pytest.raises(ValidationError, match="absolute HTTPS URL"):
+        settings_with(fortyguard_base_url=url)
+
+
+def test_live_thermal_mode_requires_an_approved_integration_contract() -> None:
+    with pytest.raises(ValidationError, match="FORTYGUARD_INTEGRATION_ENABLED"):
+        settings_with(
+            thermal_data_mode="live",
+            fortyguard_api_key="configured-key",
+            fortyguard_base_url="https://fortyguard.example/thermal",
+        )
+
+
 def test_nested_environment_override_updates_policy(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("DELIVERY__MAX_DELIVERY_EXTRA_TRAVEL_MINUTES", "10")
     settings = Settings(_env_file=None)

@@ -8,6 +8,7 @@ from functools import lru_cache
 from math import isfinite
 from pathlib import Path
 from typing import Literal
+from urllib.parse import urlparse
 
 from pydantic import BaseModel, Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -130,6 +131,8 @@ class Settings(BaseSettings):
     route_alternative_count: int = Field(default=3, ge=1, le=6)
 
     fortyguard_api_key: SecretStr | None = None
+    fortyguard_base_url: str | None = Field(default=None, max_length=500)
+    fortyguard_integration_enabled: bool = False
     routing_api_key: SecretStr | None = None
     llm_enabled: bool = False
     llm_model: str | None = Field(default=None, max_length=200)
@@ -145,6 +148,10 @@ class Settings(BaseSettings):
     def validate_live_configuration(self) -> Settings:
         if self.thermal_data_mode == "live" and not self.fortyguard_api_key:
             raise ValueError("THERMAL_DATA_MODE=live requires FORTYGUARD_API_KEY")
+        if self.thermal_data_mode == "live" and not self.fortyguard_base_url:
+            raise ValueError("THERMAL_DATA_MODE=live requires FORTYGUARD_BASE_URL")
+        if self.thermal_data_mode == "live" and not self.fortyguard_integration_enabled:
+            raise ValueError("THERMAL_DATA_MODE=live requires FORTYGUARD_INTEGRATION_ENABLED=true")
         if self.routing_provider == "external" and not self.routing_api_key:
             raise ValueError("ROUTING_PROVIDER=external requires ROUTING_API_KEY")
         if self.llm_enabled and (not self.llm_api_key or not self.llm_model):
@@ -153,16 +160,32 @@ class Settings(BaseSettings):
 
     @property
     def resolved_thermal_data_mode(self) -> Literal["demo", "live"]:
-        """Auto mode remains demo unless an explicitly configured live key is available."""
+        """Auto mode uses live data only with credentials, HTTPS endpoint, and approved mapping."""
         if self.thermal_data_mode == "live":
             return "live"
-        if self.thermal_data_mode == "auto" and self.fortyguard_api_key and not self.demo_mode:
+        if (
+            self.thermal_data_mode == "auto"
+            and self.fortyguard_api_key
+            and self.fortyguard_base_url
+            and self.fortyguard_integration_enabled
+            and not self.demo_mode
+        ):
             return "live"
         return "demo"
 
     @property
     def using_demo_fallback(self) -> bool:
         return self.demo_mode or self.resolved_thermal_data_mode == "demo"
+
+    @field_validator("fortyguard_base_url")
+    @classmethod
+    def validate_fortyguard_base_url(cls, value: str | None) -> str | None:
+        if value is None:
+            return value
+        parsed = urlparse(value)
+        if parsed.scheme != "https" or not parsed.netloc:
+            raise ValueError("FORTYGUARD_BASE_URL must be an absolute HTTPS URL")
+        return value
 
 
 @lru_cache

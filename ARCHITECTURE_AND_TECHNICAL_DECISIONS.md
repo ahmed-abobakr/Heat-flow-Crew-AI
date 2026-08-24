@@ -549,7 +549,7 @@ Use `pydantic-settings` to validate environment configuration at startup. Non-se
 | Group | Examples |
 |---|---|
 | Runtime | `DEMO_MODE`, log level, cache TTL, time zone |
-| Thermal | `THERMAL_DATA_MODE`, `FORTYGUARD_API_KEY`, thresholds, component weights |
+| Thermal | `THERMAL_DATA_MODE`, `FORTYGUARD_API_KEY`, `FORTYGUARD_BASE_URL`, `FORTYGUARD_INTEGRATION_ENABLED`, thresholds, component weights |
 | Routing | `ROUTING_PROVIDER`, `ROUTING_API_KEY`, timeout, alternative count |
 | LLM | `LLM_MODEL`, `LLM_API_KEY`, `LLM_BASE_URL`, timeout, enabled flag |
 | Delivery policy | max delay, max additional time, max detour, improvement threshold, cost weights |
@@ -560,6 +560,7 @@ Rules:
 - secrets use `SecretStr` or equivalent redacted types;
 - logs and validation errors must not serialize the full settings object;
 - missing optional live credentials select demo mode instead of preventing startup;
+- a live FortyGuard selection additionally requires an absolute HTTPS endpoint and an explicit approved-integration flag; otherwise auto mode remains demo and explicit live mode fails fast;
 - invalid policy values fail fast with an actionable startup message;
 - configuration changes affecting scores increment a configuration version included in audit data/cache keys.
 
@@ -924,4 +925,3 @@ The architecture is successfully implemented when:
 8. Tests verify the deterministic core without network or LLM access.
 9. Logs and UI disclose sources/fallbacks without exposing secrets or private reasoning.
 10. Construction remains isolated, fixed-data, and removable without affecting P0 workflows.
-

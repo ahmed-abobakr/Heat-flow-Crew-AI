@@ -138,20 +138,24 @@ A task is complete only when its code is reviewed by the TL, its stated acceptan
 
 **Description:** Isolate FortyGuard and routing implementations so live integrations can be used without making the demo dependent on them.
 
+**Detailed specification:** [HF-04 detailed specification](HF-04_DETAILED_TASK_SPECIFICATION.md)
+
 **Specification:**
 
-- Define asynchronous `ThermalProvider` (`get_conditions`, `get_heatmap`/snapshot) and `RoutingProvider` (`get_routes`) interfaces.
-- Implement `FortyGuardThermalProvider` with timeout, retry, response mapping, retrieval metadata and no hardcoded credentials.
-- Implement `MockThermalProvider` from the fixed snapshots, including a named hotspot-change event.
-- Implement `DemoRoutingProvider` that returns stored geometry, distance and duration for delivery and walking candidates.
-- Select providers through settings; on a live-provider failure, use cached/demo data and return an explicit status event.
+- Define asynchronous, vendor-neutral `ThermalProvider` and `RoutingProvider` ports that return only validated domain models.
+- Implement a FortyGuard adapter with bounded timeout/retry behavior, strict response mapping, safe errors, and server-side credentials only.
+- Implement fixture-backed thermal and routing adapters; select the initial or named changed snapshot deterministically.
+- Validate external route geometry, stable IDs, distance, duration, mode, and requested alternative count before returning it.
+- Resolve providers from validated settings. On live failure, use the prescribed cached-then-simulated thermal fallback or scenario-specific demo routes, and emit a safe typed status.
+- Preserve source, freshness, observation time, retrieval time, and fallback reason end-to-end; never present fallback data as live.
 
 **Acceptance criteria:**
 
-- Replacing a provider does not require service or UI changes.
-- A failed FortyGuard request yields labelled `cached` or `simulated` data, never a false live label.
-- A routing failure still produces predefined demo routes.
-- Provider tests cover success, timeout/error fallback and metadata labels using mocked HTTP.
+- Replacing a provider does not require service, engine, or UI changes.
+- A successful FortyGuard response produces a normalized `LIVE` snapshot; malformed, oversized, or incomplete responses are rejected and follow the fallback path.
+- A failed FortyGuard request yields correctly labelled `CACHED` or `SIMULATED` data with its original observation time, never a false live label.
+- A routing failure still produces validated predefined demo routes with a `Demo route geometry` status.
+- Provider tests cover successful mapping, invalid response, timeout/error retry and fallback, status redaction, metadata labels, and fixture route selection using mocked HTTP only.
 
 **Deliverables:** provider interfaces/implementations, status events, provider tests.
 
