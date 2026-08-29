@@ -203,23 +203,52 @@ TL demonstrates a startable app, validates all demo data, and runs the determini
 **Estimate:** 3 hours  
 **Depends on:** HF-03, HF-05
 
-**Description:** Build the conventional plan and make delivery constraints programmatic rather than agent instructions.
+**Description:** Establish the deterministic, auditable baseline and the delivery hard-constraint boundary that HF-07 must use before it ranks alternatives. This task makes constraints executable Python policy, never agent instructions or UI logic.
 
-**Specification:**
+**Scope and boundaries:**
 
-- Load the delivery scenario, calculate arrival/service timing, distance, duration, exposure, delay and priority effects.
-- Produce a reproducible baseline sequence (stored or deterministic conventional order).
-- Validate latest delivery times, critical priorities, maximum additional travel time and maximum route distance.
-- Represent all violations with machine-readable reasons.
-- Support a valid `KEEP_CURRENT_PLAN` result where no option materially improves the outcome.
+- Work only with the approved single-driver delivery fixture: fixed depot, five stops, and the stored baseline/candidate route geometry. The baseline is `baseline_plan_id` from the loaded scenario; do not introduce live routing, multi-driver allocation, OR-Tools, candidate search, CrewAI, session mutation, or Gradio work here.
+- Accept immutable domain inputs from HF-03 (`DeliveryStop`, `DeliveryPlan`, `RoutePlan`) and the immutable `RouteExposureResult` from HF-05, plus validated `Settings.delivery` and `configuration_version` from HF-02.
+- A complete route exposure is required for eligibility. When HF-05 returns `INCOMPLETE`, `total_exposure_risk_minutes` or `high_heat_minutes` is `None`, or `unscored_segment_ids` is non-empty, retain the calculated partial values only as diagnostic fields and reject the plan with a machine-readable incomplete-exposure reason. Never treat missing thermal matches as cool conditions.
+- Keep this layer deterministic and side-effect free: no provider, network, LLM, policy-authorizer, cache, event-log, or UI dependency. HF-08 will orchestrate providers/state/events; HF-12 will authorize decisions.
+
+**Implementation specification:**
+
+1. Load and validate the `delivery_cairo_morning` scenario through the repository; resolve `baseline_plan_id`, depot, driver, stop map, and plan route. Reject unknown/missing IDs, duplicate/missing stops, route/stop-order mismatches, or a route that is not continuous instead of repairing fixture data.
+2. Build the baseline result from the stored conventional stop order, not from optimizer logic. For every ordered stop, pair the corresponding route segment with its stop, derive arrival from `segment.estimated_end`, derive service start as `max(arrival, earliest_time)`, and derive departure as `service_start + service_duration_minutes`. Record waiting time explicitly. Validate that the next segment starts no earlier than the preceding departure; report an itinerary-timing violation if it does not.
+3. Calculate traceable metrics: total route distance and travel duration from segments, total waiting and service duration, final departure, per-stop arrival/service/departure timestamps, lateness minutes, and explicit priority effects. Use UTC internally; presentation conversion belongs to HF-09.
+4. Validate each plan against the versioned `Settings.delivery` values from `data/mvp_policy_config.json`; do not duplicate numbers in code, prompts, or UI:
+   - every approved stop appears exactly once and all known IDs/depot/driver/route references resolve;
+   - arrival/service timing respects every earliest/latest time window, with `max_delivery_delay_minutes` applied consistently to lateness;
+   - any critical-priority late or missing stop is ineligible regardless of aggregate score;
+   - compared with the baseline, extra travel minutes do not exceed `max_delivery_extra_travel_minutes` and detour percentage does not exceed `max_delivery_detour_percent`;
+   - the route has complete, snapshot-consistent exposure provenance before its complete exposure/high-heat totals can be used downstream.
+5. Return immutable, typed baseline/validation DTOs suitable for HF-07. They must include plan ID, ordered stop results, route metrics, exposure provenance (`snapshot_id`, source, freshness, observation/retrieval times, configuration version), `valid`/`eligible` status, and a stable ordered tuple of reason codes. Preserve invalid plans for comparison; never silently drop them.
+6. Define closed machine-readable reason codes now (names may follow the project enum convention), covering at minimum: unknown reference, stop-set/order mismatch, route discontinuity, itinerary timing inconsistency, early-window wait, latest-window breach, critical-priority breach, max extra-travel breach, max-detour breach, and incomplete exposure. A reason code must identify the violated rule and relevant stop/segment ID in safe structured detail; prose is a UI concern.
+7. Expose an explicit baseline/no-change outcome for downstream use: the baseline is eligible when it passes hard constraints, while selection remains `KEEP_CURRENT_PLAN` when no eligible HF-07 alternative clears `material_improvement_percent`. HF-06 must not calculate normalized weighted cost or select/rank an alternative.
+
+**Downstream contract for HF-07/HF-08:**
+
+- HF-07 receives each plan’s timing/constraint result and complete `RouteExposureResult`; it may calculate normalized cost only across the eligible candidate set, but it must not reinterpret these constraints.
+- An invalid candidate remains displayable with its reason codes but is never rankable/selectable. Baseline deltas use the validated baseline route totals.
+- Preserve `input_snapshot_id`/configuration version in results so HF-08/HF-12 can reject stale decisions. Do not create an `AgentDecision` or `PolicyResult` in this task.
 
 **Acceptance criteria:**
 
-- Baseline metrics and each stop’s arrival status are shown from deterministic data.
-- A plan exceeding a deadline or configured limit is rejected with the exact reason.
-- A no-improvement scenario keeps the baseline.
+- The approved baseline resolves reproducibly from `baseline_plan_id`; its five stop results expose arrival, wait, service, departure, window status, priority, and traceable aggregate route/exposure metrics.
+- Identical scenario, exposure result, and policy configuration inputs produce byte-for-byte equivalent ordered validation output; no network, live API, LLM, or Gradio dependency is needed.
+- Boundary tests prove that an arrival exactly at a latest time is valid; a late critical stop, any missing/duplicate stop, inconsistent segment/service chronology, excess extra-travel time, and excess detour each yield the exact stable reason code(s).
+- A candidate with incomplete exposure is ineligible even when its scored partial exposure appears favourable; its complete exposure/high-heat totals are not substituted with zero.
+- The approved fixture policy is honoured: maximum delay `0`, maximum extra travel `12` minutes, and maximum detour `20%`, sourced through settings rather than hard-coded values.
+- The no-improvement contract is testable: with an eligible baseline and no alternative meeting the configured `8%` material-improvement threshold, the downstream action is `KEEP_CURRENT_PLAN` with the baseline retained. No selection logic is added to HF-06.
 
-**Deliverables:** delivery timing/validation service, baseline output, constraint tests.
+**Tests:**
+
+- Add offline unit tests for baseline timing (including waiting), every hard-constraint reason code, incomplete-exposure rejection, deterministic ordering, and configuration-driven boundaries.
+- Add a fixture-level test confirming the stored delivery baseline includes every approved stop exactly once and remains within the approved delivery limits.
+- Run the existing domain, scenario, route-exposure, and new delivery validation tests without credentials or network access.
+
+**Deliverables:** `delivery_constraints`/baseline-validation module, immutable typed timing and validation results, closed reason-code enum/contract, offline unit tests, and a short module docstring or documentation note describing timing semantics and the incomplete-exposure rule.
 
 ## HF-07 — Implement constrained heat-aware delivery optimizer
 
