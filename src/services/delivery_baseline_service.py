@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
+from src.domain.models import DeliveryScenario
 from src.domain.scenario_repository import ScenarioRepository
 from src.engines.delivery_constraints import DeliveryConstraintValidator, DeliveryValidationSet
 from src.engines.models import RouteExposureResult
@@ -23,5 +24,16 @@ class DeliveryBaselineService:
     def validate(
         self, exposures_by_plan_id: Mapping[str, RouteExposureResult]
     ) -> DeliveryValidationSet:
-        scenario = self._repository.load_delivery_scenario()
+        return self.validate_scenario(self.load_scenario(), exposures_by_plan_id)
+
+    def load_scenario(self) -> DeliveryScenario:
+        """Load the approved scenario for orchestration outside the pure validator."""
+        return self._repository.load_delivery_scenario()
+
+    def validate_scenario(
+        self,
+        scenario: DeliveryScenario,
+        exposures_by_plan_id: Mapping[str, RouteExposureResult],
+    ) -> DeliveryValidationSet:
+        """Validate a repository scenario or provider-routed candidate extension."""
         return self._validator.evaluate(scenario, exposures_by_plan_id)

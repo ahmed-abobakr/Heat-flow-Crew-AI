@@ -257,24 +257,56 @@ TL demonstrates a startable app, validates all demo data, and runs the determini
 **Estimate:** 5 hours  
 **Depends on:** HF-06
 
-**Description:** Generate and rank a small set of valid delivery alternatives using deterministic cost calculations.
+**Description:** Deterministically compare the small, validated delivery-plan set from HF-06 and recommend a replacement only when an eligible alternative materially improves the configured objective. This is an optimizer/ranking boundary, not an agent decision, policy authorization, route provider, or state-update workflow.
 
-**Specification:**
+**Scope and boundaries:**
 
-- Generate 2–3 candidate stop orders/route alternatives; use a simple bounded search first, adding OR-Tools only if required for the selected scenario.
-- Score each candidate using configurable travel-time, thermal-exposure, delivery-delay, distance and priority-penalty weights.
-- Score and validate before the result reaches an agent.
-- Compute baseline-versus-candidate deltas: distance, time, exposure, high-heat minutes, delay and violations.
-- Mark the best option only if it meets the material-improvement threshold and constraints.
+- Operate on the approved single-driver, fixed-depot delivery scenario only. Treat the stored `baseline_plan_id` and its 2–3 stored candidate plans as the default MVP candidate set. A bounded deterministic order-generation heuristic may propose new orders only through a routing-provider boundary: the provider returns route geometry/timing, HF-05 scores it, and HF-06 must accept it before HF-07 admits it. Do not fabricate direct-line geometry in the optimizer or add OR-Tools unless the fixed 4–6-stop scenario cannot be supported reliably with the bounded approach.
+- Accept the immutable `DeliveryValidationSet`/`DeliveryPlanValidation` outputs from HF-06 and the versioned `Settings.delivery` configuration. HF-07 must not reload providers, calculate thermal risk/exposure, derive stop timing, or reinterpret hard constraints.
+- Only HF-06-eligible plans with complete exposure totals (`total_exposure_risk_minutes` and `high_heat_minutes`) participate in normalization, cost calculation, ranking, or recommendation. Keep every other candidate in the returned comparison set with its HF-06 reason codes and diagnostic partial metrics, but give it no selectable cost/rank.
+- Stay pure and side-effect free: no network/provider calls, CrewAI, Gradio, session state, event logging, `AgentDecision`, `PolicyResult`, or action execution. HF-08 orchestrates results; HF-12 validates/authorizes any later decision.
+
+**Implementation specification:**
+
+1. Verify one coherent optimization context before scoring: all candidate validation results must use the current `input_snapshot_id` and `configuration_version`, and the baseline must exist and be eligible. If the baseline is absent/ineligible or no candidate is eligible, return a typed non-recommendation with stable exclusion/reason information; never select an alternative against an invalid baseline.
+2. Define immutable typed comparison DTOs (for example `DeliveryCandidateComparison` and `DeliveryOptimizationResult`). Each candidate result must include: plan/option ID; eligibility and ordered HF-06 reason codes; raw metrics; complete/partial exposure diagnostics; normalized terms; weighted cost when eligible; deterministic rank when eligible; baseline deltas; `material_improvement_percent`; and snapshot/configuration IDs. Invalid candidates remain visible with `cost=None`, `rank=None`, and exclusion reasons.
+3. Use the HF-06 raw metrics exactly as follows for each eligible candidate:
+   - travel time = `travel_duration_minutes`;
+   - modeled thermal exposure = `total_exposure_risk_minutes`;
+   - delivery delay = sum of stop `lateness_minutes`;
+   - distance = `total_distance_km`;
+   - priority penalty = `priority_penalty`.
+   Do not substitute scored partial exposure for a complete total, infer missing values as zero, or recompute any HF-06 validation outcome.
+4. Normalize every cost term across the eligible candidate set using documented min-max scaling: `(value - minimum) / (maximum - minimum)`. When all eligible candidates have the same value for a term, assign `0.0` to that term for every candidate. Keep raw and normalized values distinct and test both; raw minutes/distance/exposure must never be summed directly.
+5. Calculate lower-is-better weighted cost with the approved `Settings.delivery.cost_weights` keys: `travel_time`, `thermal_exposure`, `delivery_delay`, `distance`, and `priority_penalty`. Validate the weight mapping is finite, non-negative, has positive total, and contains exactly these terms before scoring. Use the versioned config values only—no UI, prompt, or duplicated numeric constants.
+6. Rank eligible candidates by `(weighted_cost, plan_id)` ascending, which makes exact ties stable across runs. Do not let candidate generation/input order or an LLM determine a tie. The baseline participates in the rank and is the comparison reference, not an automatically selected replacement.
+7. Calculate every candidate’s stored-baseline delta using raw values: distance, travel time, total delay, priority penalty, complete modeled exposure, high-heat minutes, and constraint/eligibility changes. Support an optional eligible `active_plan_id` as the material-improvement reference for re-evaluation; expose separate reference deltas when it differs from the stored baseline. Compute objective improvement only for an eligible non-reference candidate as `((reference_cost - candidate_cost) / reference_cost) × 100`. If reference cost is zero, no replacement qualifies; retain the current/reference plan rather than divide by zero.
+8. Recommend the lowest-cost eligible non-reference candidate only when its improvement is greater than or equal to `Settings.delivery.material_improvement_percent`; otherwise return an explicit deterministic keep-current recommendation. The optimizer may expose `recommended_plan_id`, `baseline_plan_id`, `reference_plan_id`, and `material_improvement_met`, but must not create an action or claim policy authorization.
+9. Preserve source/freshness/observation/retrieval provenance through the HF-06 results and carry `input_snapshot_id` plus configuration version into the optimization result. A later stale-decision check belongs to HF-12, but HF-07 must provide the IDs required for it.
+
+**Downstream contract for HF-08/HF-12:**
+
+- HF-08 receives the complete comparison set, recommended ID or explicit keep-current outcome, objective deltas, and safe exclusion reasons. It may record high-level events, but must not recalculate scores or constraints.
+- HF-12/CrewAI may receive only the validated, eligible comparisons and the explicit baseline/no-improvement state. An agent can select among permitted options, but it cannot invent an option, override a rank/constraint, or apply an action.
+- Deterministic fallback selection uses this same result: lowest-cost eligible replacement that clears the threshold; otherwise `KEEP_CURRENT_PLAN` after policy validation. The fallback label and action are added downstream, not by HF-07.
 
 **Acceptance criteria:**
 
-- Thermal inputs can change candidate ranking.
-- A lower-exposure plan that breaches a critical constraint cannot win.
-- Output identifies all considered alternatives and why any were excluded.
-- Tests cover deadlines, priority, detour, heat weighting and no-improvement behavior.
+- Given identical HF-06 results and configuration, the full comparison output—including eligible ordering, normalized terms, costs, ranks, deltas, and recommendation—is byte-for-byte deterministic and needs no network, API key, LLM, or UI.
+- Thermal inputs can change the ranking of otherwise valid candidates. Changing a candidate’s heat exposure without changing its timing/distance changes only the appropriate raw/normalized term and weighted result.
+- A candidate with any HF-06 hard-constraint violation, incomplete exposure, wrong snapshot/configuration, or missing metric remains visible but has no rank/cost and cannot win, even if its partial exposure is lower.
+- Equal candidate values produce normalized `0.0` for that term; equal final costs use plan ID as the deterministic tie-breaker; a zero-cost baseline safely yields keep-current.
+- Stored-baseline deltas cover distance, travel time, exposure, high-heat minutes, delay, priority penalty, and reason/eligibility status; a changed-snapshot run also exposes deltas against its active/reference plan. The selected replacement meets the configured material-improvement threshold (`8%` in the approved fixture); otherwise the result explicitly retains the current/reference plan.
+- The returned DTOs contain only verified calculated values and safe reason codes—no CrewAI rationale, hidden reasoning, policy authorization, or mutable state.
 
-**Deliverables:** optimizer, comparison DTOs, deterministic tests.
+**Tests:**
+
+- Add offline unit tests for min-max normalization, all-equal values, weight-map validation, deterministic tie-breaking, zero-baseline-cost handling, and configuration-version/snapshot propagation.
+- Test the approved initial, changed-snapshot, and minor-change delivery fixtures: correct heat-driven candidate ordering, expected eligible comparison set, and no-improvement/keep-current behavior where applicable.
+- Test deadline, critical-priority, detour, extra-travel, incomplete-exposure, and stale/mismatched-context exclusions received from HF-06; assert each remains displayed yet unranked.
+- Test raw baseline deltas and material-improvement boundaries just below, equal to, and above the configured threshold. Run without live providers, network, credentials, CrewAI, or Gradio.
+
+**Deliverables:** deterministic `delivery_optimizer` engine, immutable comparison/result DTOs, documented normalization and material-improvement behavior, offline unit tests, and an HF-07-to-HF-08/HF-12 handoff contract.
 
 ## HF-08 — Add delivery service, workflow state, and replan trigger
 
