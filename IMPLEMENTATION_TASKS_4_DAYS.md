@@ -665,30 +665,96 @@ application logic into Gradio callbacks.
 needed; session-local reset behavior for all tabs; implemented About /
 Architecture page; offline UI smoke/acceptance tests.
 
-## HF-16 — Add resilience, observability, and security hardening
+## HF-16 — Harden degraded modes, observability, and security boundaries
 
 **Priority:** P0  
 **Owner:** QA/TL  
 **Estimate:** 3 hours  
 **Depends on:** HF-04, HF-12, HF-15
 
-**Description:** Ensure external failure cannot break the judge demo or expose sensitive configuration.
+**Description:** Make the single-process MVP demonstrably safe and usable when
+external providers or the agent path fail. Harden existing boundaries rather
+than adding infrastructure: providers remain behind ports, deterministic
+services retain workflow ownership, and Gradio receives only safe status and
+error information.
 
 **Specification:**
 
-- Add bounded timeouts/retries and provider/cached/demo fallback messages for FortyGuard, routing and LLM/CrewAI.
-- Log high-level retrieval status, route status, crew invocation, candidate count, selected action, policy result, fallback and errors; redact keys/tokens.
-- Validate all user inputs and show safe, actionable UI errors.
-- Confirm secrets are loaded server-side only and `.env` is ignored.
-- Cache per-scenario provider responses/calculations to avoid repeated calls.
+- Enforce bounded timeout and retry behavior at each external boundary. Every
+  FortyGuard/thermal, routing, and LLM/CrewAI request must end in a validated
+  result, a bounded failure, or the prescribed deterministic fallback—never an
+  indefinite wait, raw exception, or browser restart requirement.
+- Preserve the deterministic degraded-mode order and user-visible status:
+  thermal failure uses a valid cached snapshot when available, otherwise a
+  simulated fixture and its original observation/retrieval metadata; routing
+  failure uses matching predefined demo geometry; LLM/CrewAI timeout, invalid
+  schema, or unknown selection uses deterministic candidate selection followed
+  by the same policy validation. Constraint failures, no-improvement outcomes,
+  missing thermal measures, and stale decisions remain non-applying outcomes
+  with stable reason codes.
+- Keep provider, snapshot, candidate, decision, policy, and action events
+  structured and correlation-aware. Record only high-level fields needed to
+  diagnose the workflow: `correlation_id`, scenario/journey ID, snapshot ID,
+  configuration version where relevant, provider/resource, outcome, attempt
+  count, elapsed time, candidate count, selected action/option, policy result,
+  fallback activation, and safe error category. UI timelines must continue to
+  use safe operational events rather than server logs.
+- Apply a strict redaction boundary. Secrets, authorization headers, API keys,
+  tokens, complete settings objects, raw provider payloads, prompts,
+  chain-of-thought, and stack traces must not appear in logs, exceptions,
+  structured events, or UI output. Errors exposed to the UI use concise,
+  actionable safe messages/reason codes.
+- Validate all browser inputs and external responses at their existing typed
+  boundaries. Reject arbitrary URL/path/tool/prompt input, malformed provider
+  data, invalid agent actions/options, and invalid configuration without
+  attempting to continue with unvalidated data.
+- Keep caches bounded and session-local. Provider and calculated-result cache
+  keys include the relevant scenario/journey, input/snapshot identity, and
+  configuration version; live data observes the configured TTL; cached results
+  retain original timestamps and are labelled `CACHED`; a changed snapshot or
+  configuration must not reuse stale decision inputs. Cache failures must fall
+  through to a fresh attempt or deterministic demo fallback.
+- Confirm all secrets are server-side settings/Hugging Face Secrets only,
+  `SecretStr`-redacted, absent from repository/UI/logs, and that `.env` remains
+  ignored. Missing optional live credentials must keep demo startup available;
+  explicitly requested live mode or invalid policy settings must fail fast with
+  an actionable, non-secret startup message.
+- Add offline failure-drill tests using provider and agent doubles. Cover
+  timeout/error/invalid-response handling, cached and simulated thermal
+  fallback freshness, demo routing fallback, deterministic agent fallback,
+  stale/non-applying decisions, cache isolation/invalidation, redaction, and
+  safe callback errors. Do not require network access, API keys, an LLM, or a
+  live Gradio browser.
 
 **Acceptance criteria:**
 
-- The complete demo executes with each external dependency deliberately disabled.
-- Logs support diagnosis without leaking a credential or hidden reasoning.
-- UI clearly identifies each fallback source.
+- Delivery and CoolRoute complete their primary demo paths with thermal,
+  routing, and LLM/CrewAI dependencies deliberately disabled independently
+  and together. Results remain deterministic, policy-valid, and session-local;
+  Construction remains isolated and does not block either P0 mode.
+- Each degraded path presents the correct safe label and provenance:
+  `Cached thermal data` or `Simulated thermal data`, `Demo route geometry`, or
+  `Deterministic fallback decision`, with no false `LIVE`/real-time claim.
+- A forced timeout, malformed provider response, malformed/unknown agent
+  decision, missing thermal measure, stale decision, and no-material-
+  improvement path either recover through the specified fallback or finish as
+  a safe non-applying result. No path mutates state before policy authorization.
+- Structured logs/events support diagnosis using correlation, scenario,
+  snapshot, outcome, timing, and policy/action facts, while injected sentinel
+  secrets, prompts, tokens, and exception details cannot be found in emitted
+  logs, events, or UI text.
+- Repeated requests within one session use only bounded cache entries; a new
+  browser session, changed snapshot, or changed configuration version does not
+  reuse stale provider/calculation/decision context. Cached fallback output
+  retains its original metadata and visible `CACHED` freshness.
+- Default automated tests pass offline, and the failure-drill tests explicitly
+  verify bounded behavior, fallback selection, cache/session isolation,
+  redaction, and safe user-facing errors.
 
-**Deliverables:** resilience handlers, structured logs, failure-drill evidence.
+**Deliverables:** hardened provider/agent failure handling; bounded
+session-local caching; redacted structured logging and safe operational events;
+validated settings/input/error boundaries; offline failure-drill tests and
+evidence for HF-17/release review.
 
 ## HF-17 — Execute test suite and end-to-end acceptance checks
 

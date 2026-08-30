@@ -16,6 +16,7 @@ from src.engines.pedestrian_optimizer import (
     PedestrianRouteComparison,
 )
 from src.engines.route_exposure import RouteExposureEngine
+from src.observability import log_audit_event
 from src.providers.routing.base import RoutingProvider
 from src.providers.status import ProviderOutcome, ProviderResource, ProviderResult, ProviderStatus
 from src.providers.thermal.base import ThermalProvider
@@ -384,6 +385,27 @@ class PedestrianService:
                     summary=f"Re-evaluated after snapshot `{previous.active_snapshot_id}`.",
                 ),
             )
+        for status in provider_statuses:
+            log_audit_event(
+                "provider_result",
+                correlation_id=context_id,
+                scenario_id=journey.scenario_id,
+                snapshot_id=snapshot.id,
+                resource=status.resource,
+                outcome=status.outcome,
+                attempts=status.attempts,
+                elapsed_ms=status.elapsed_ms,
+                fallback=status.fallback_reason is not None,
+            )
+        log_audit_event(
+            "optimization",
+            correlation_id=context_id,
+            scenario_id=journey.scenario_id,
+            snapshot_id=snapshot.id,
+            configuration_version=optimization.configuration_version,
+            candidate_count=len(optimization.comparisons),
+            eligible_count=sum(item.eligible for item in optimization.comparisons),
+        )
         return PedestrianWorkflowResult(
             state=state,
             journey=journey,

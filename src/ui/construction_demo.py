@@ -136,7 +136,10 @@ def _provenance(result: ConstructionWorkflowResult, timezone: str) -> str:
     elif snapshot.freshness is DataFreshness.CACHED:
         label, freshness = "Cached thermal data", DataFreshness.CACHED.value
     else:
-        label, freshness = "Simulated thermal data used for this demo", DataFreshness.SIMULATED.value
+        label, freshness = (
+            "Simulated thermal data used for this demo",
+            DataFreshness.SIMULATED.value,
+        )
     return (
         "### Data provenance\n"
         f"- **Scenario:** `{scenario.scenario_id}` — {len(scenario.tasks)} fixed task(s)."

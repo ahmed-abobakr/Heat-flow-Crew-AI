@@ -502,7 +502,7 @@ def test_callback_error_boundary_surfaces_safe_message() -> None:
             return PedestrianWorkflowSession()
 
         async def run_initial_from_providers(self, preference, session=None):
-            raise ValueError("pedestrian_provider_orchestration_not_configured")
+            raise ValueError("Bearer sentinel-ui-secret")
 
     settings = Settings(_env_file=None)
     repository = ScenarioRepository(Path("data"))
@@ -515,7 +515,31 @@ def test_callback_error_boundary_surfaces_safe_message() -> None:
 
     assert len(outputs) == 11
     assert outputs[0] is None
-    assert "pedestrian_provider_orchestration_not_configured" in _flatten_outputs(outputs)
+    rendered = _flatten_outputs(outputs)
+    assert "CoolRoute demo could not be completed. Reset the demo and try again." in rendered
+    assert "sentinel-ui-secret" not in rendered
+
+
+def test_callback_error_boundary_hides_unexpected_exception_details() -> None:
+    class FailingService:
+        def new_session(self):
+            from src.services.pedestrian_service import PedestrianWorkflowSession
+
+            return PedestrianWorkflowSession()
+
+        async def run_initial_from_providers(self, preference, session=None):
+            raise RuntimeError("Bearer unexpected-ui-secret")
+
+    settings = Settings(_env_file=None)
+    repository = ScenarioRepository(Path("data"))
+    journey = repository.load_pedestrian_journey(JourneyPreference.BALANCED)
+    controller = CoolRouteController(FailingService(), journey, settings.timezone)
+    run = _callbacks(build_app(settings, cool_route_controller=controller))["run"]
+
+    rendered = _flatten_outputs(asyncio.run(run("balanced", None)))
+
+    assert "CoolRoute demo could not be completed. Reset the demo and try again." in rendered
+    assert "unexpected-ui-secret" not in rendered
 
 
 def test_callback_hotspot_before_run_returns_actionable_message() -> None:

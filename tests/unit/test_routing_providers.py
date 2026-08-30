@@ -134,6 +134,69 @@ def test_external_routing_provider_uses_injected_normalized_transport() -> None:
     assert [route.id for route in result.value] == ["walk_route_fastest", "walk_route_balanced"]
 
 
+def test_external_routing_provider_bounds_hanging_transport() -> None:
+    class HangingTransport:
+        async def get_routes(self, *_: object, **__: object) -> list[RoutePlan]:
+            await asyncio.sleep(1)
+            return []
+
+    journey = ScenarioRepository(DATA).load_pedestrian_journey()
+    provider = ExternalRoutingProvider(HangingTransport(), timeout_seconds=0.01)
+
+    with pytest.raises(ProviderError, match="routing_timeout"):
+        asyncio.run(
+            provider.get_routes(journey.origin, journey.destination, RouteMode.PEDESTRIAN, 2)
+        )
+
+
+def test_external_routing_provider_retries_after_a_timeout() -> None:
+    journey = ScenarioRepository(DATA).load_pedestrian_journey()
+
+    class FlakyTransport:
+        def __init__(self) -> None:
+            self.calls = 0
+
+        async def get_routes(self, *_: object, **__: object) -> list[RoutePlan]:
+            self.calls += 1
+            if self.calls == 1:
+                raise TimeoutError()
+            return list(journey.candidate_routes[:2])
+
+    transport = FlakyTransport()
+    provider = ExternalRoutingProvider(transport, max_attempts=2)
+
+    result = asyncio.run(
+        provider.get_routes(journey.origin, journey.destination, RouteMode.PEDESTRIAN, 2)
+    )
+
+    assert transport.calls == 2
+    assert result.status.attempts == 2
+
+
+def test_external_routing_provider_retries_after_a_connection_error() -> None:
+    journey = ScenarioRepository(DATA).load_pedestrian_journey()
+
+    class FlakyTransport:
+        def __init__(self) -> None:
+            self.calls = 0
+
+        async def get_routes(self, *_: object, **__: object) -> list[RoutePlan]:
+            self.calls += 1
+            if self.calls == 1:
+                raise OSError("transport temporarily unavailable")
+            return list(journey.candidate_routes[:2])
+
+    transport = FlakyTransport()
+    provider = ExternalRoutingProvider(transport, max_attempts=2)
+
+    result = asyncio.run(
+        provider.get_routes(journey.origin, journey.destination, RouteMode.PEDESTRIAN, 2)
+    )
+
+    assert transport.calls == 2
+    assert result.status.attempts == 2
+
+
 def test_external_routing_provider_rejects_requests_above_its_configured_limit() -> None:
     provider = ExternalRoutingProvider(max_alternatives=2)
     origin = Coordinate(latitude=30.0444, longitude=31.2357)

@@ -32,6 +32,7 @@ from src.agents.crew import DecisionOutcome, DecisionPipeline
 from src.agents.tools.optimization_tools import CandidateSummaryTool
 from src.domain.models import PolicyResult
 from src.engines.pedestrian_optimizer import PedestrianOptimizationResult
+from src.observability import log_audit_event
 from src.services.construction_demo_service import (
     AuthorizedScheduleApplication,
     ConstructionDecisionContext,
@@ -116,7 +117,9 @@ class DecisionExecutor:
             current_snapshot_id=state.active_snapshot.id,
             current_plan_id=state.active_plan_id,
         )
-        return self._apply_delivery(state, context, outcome)
+        applied = self._apply_delivery(state, context, outcome)
+        self._audit_application(outcome.policy_result, applied.applied)
+        return applied
 
     def decide_pedestrian(
         self,
@@ -135,7 +138,9 @@ class DecisionExecutor:
             current_snapshot_id=state.active_snapshot_id,
             current_plan_id=current_plan_id,
         )
-        return self._apply_pedestrian(state, optimization, outcome)
+        applied = self._apply_pedestrian(state, optimization, outcome)
+        self._audit_application(outcome.policy_result, applied.applied)
+        return applied
 
     def decide_construction(
         self,
@@ -149,7 +154,9 @@ class DecisionExecutor:
             current_snapshot_id=state.active_snapshot_id,
             current_plan_id=state.active_schedule_id,
         )
-        return self._apply_construction(state, context, outcome)
+        applied = self._apply_construction(state, context, outcome)
+        self._audit_application(outcome.policy_result, applied.applied)
+        return applied
 
     def _apply_delivery(
         self,
@@ -275,4 +282,21 @@ class DecisionExecutor:
             and context.candidate_context_id == state.candidate_context_id
             and policy_result.current_snapshot_id == state.active_snapshot_id
             and policy_result.candidate_context_id == state.candidate_context_id
+        )
+
+    @staticmethod
+    def _audit_application(policy_result: PolicyResult, applied: bool) -> None:
+        decision = policy_result.decision
+        log_audit_event(
+            "action_application",
+            correlation_id=policy_result.candidate_context_id,
+            snapshot_id=policy_result.current_snapshot_id,
+            decision_id=decision.decision_id,
+            action=decision.action.value,
+            accepted=policy_result.accepted,
+            applied=applied,
+            selected_option_id=decision.selected_option_id or "none",
+            policy_reason_codes=(
+                ":".join(reason.value for reason in policy_result.reason_codes) or "none"
+            ),
         )

@@ -52,7 +52,9 @@ def create_app():
         providers.thermal,
         providers.routing,
     )
-    pipeline = DecisionPipeline(ActionPolicyValidator())
+    pipeline = DecisionPipeline(
+        ActionPolicyValidator(), decision_timeout_seconds=settings.providers.llm_timeout_seconds
+    )
     construction_service = ConstructionDemoService(
         repository,
         ConstructionScheduler(

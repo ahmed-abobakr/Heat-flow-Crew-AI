@@ -28,6 +28,7 @@ from src.domain.models import (
 from src.engines.delivery_optimizer import DeliveryCandidateComparison, DeliveryOptimizationResult
 from src.engines.models import RouteExposureResult, ScoreStatus
 from src.engines.route_exposure import RouteExposureEngine
+from src.observability import log_audit_event
 from src.providers.routing.base import RoutingProvider
 from src.providers.status import (
     ProviderError,
@@ -364,6 +365,13 @@ class DeliveryService:
                 "pending_decision",
                 self._optimization_summary(optimization),
             ),
+        )
+        self._audit_workflow(
+            provider_statuses,
+            scenario.scenario_id,
+            snapshot.id,
+            context_id,
+            optimization,
         )
         return DeliveryWorkflowResult(
             state=state,
@@ -968,6 +976,36 @@ class DeliveryService:
     def _optimization_summary(optimization: DeliveryOptimizationResult) -> str:
         eligible_count = sum(item.eligible for item in optimization.comparisons)
         return f"{len(optimization.comparisons)} candidates evaluated; {eligible_count} eligible."
+
+    @staticmethod
+    def _audit_workflow(
+        provider_statuses: tuple[ProviderStatusRecord, ...],
+        scenario_id: str,
+        snapshot_id: str,
+        correlation_id: str,
+        optimization: DeliveryOptimizationResult,
+    ) -> None:
+        for status in provider_statuses:
+            log_audit_event(
+                "provider_result",
+                correlation_id=correlation_id,
+                scenario_id=scenario_id,
+                snapshot_id=snapshot_id,
+                resource=status.resource,
+                outcome=status.outcome,
+                attempts=status.attempts,
+                elapsed_ms=status.elapsed_ms,
+                fallback=status.fallback_reason is not None,
+            )
+        log_audit_event(
+            "optimization",
+            correlation_id=correlation_id,
+            scenario_id=scenario_id,
+            snapshot_id=snapshot_id,
+            configuration_version=optimization.configuration_version,
+            candidate_count=len(optimization.comparisons),
+            eligible_count=sum(item.eligible for item in optimization.comparisons),
+        )
 
     @staticmethod
     def _change_summary(change: MaterialThermalChange) -> str:

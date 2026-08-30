@@ -6,6 +6,7 @@ import gradio as gr
 
 from src.config import Settings
 from src.domain.enums import JourneyPreference
+from src.observability import log_audit_event
 from src.ui.construction_demo import ConstructionDemoController, ConstructionDemoTabSession
 from src.ui.cool_route import (
     CoolRouteController,
@@ -13,6 +14,12 @@ from src.ui.cool_route import (
     _coordinate,
 )
 from src.ui.delivery_fleet import DeliveryFleetController, DeliveryTabSession
+
+
+def _safe_workflow_error(workflow: str) -> str:
+    """Return a stable, actionable UI message without exception details."""
+    log_audit_event("ui_callback_failure", outcome="failed", error_category="callback_failure")
+    return f"{workflow} demo could not be completed. Reset the demo and try again."
 
 
 def build_app(
@@ -111,8 +118,8 @@ def _build_delivery_tab(controller: DeliveryFleetController | None) -> None:
         try:
             updated = await controller.run_demo(session)
             return _outputs(updated, controller, "")
-        except ValueError as exc:
-            return _error_outputs(session, str(exc))
+        except Exception:
+            return _error_outputs(session, _safe_workflow_error("Delivery"))
 
     async def change(session: DeliveryTabSession | None):
         if session is None:
@@ -122,8 +129,8 @@ def _build_delivery_tab(controller: DeliveryFleetController | None) -> None:
         try:
             updated = await controller.simulate_thermal_change(session)
             return _outputs(updated, controller, "")
-        except ValueError as exc:
-            return _error_outputs(session, str(exc))
+        except Exception:
+            return _error_outputs(session, _safe_workflow_error("Delivery"))
 
     def reset():
         return (
@@ -277,8 +284,8 @@ def _build_cool_route_tab(controller: CoolRouteController | None) -> None:
         try:
             updated = await controller.run_demo(JourneyPreference(selected), session)
             return _cool_route_outputs(updated, controller, "")
-        except ValueError as exc:
-            return _cool_route_error_outputs(session, str(exc))
+        except Exception:
+            return _cool_route_error_outputs(session, _safe_workflow_error("CoolRoute"))
 
     async def hotspot(session: CoolRouteTabSession | None):
         if session is None:
@@ -288,8 +295,8 @@ def _build_cool_route_tab(controller: CoolRouteController | None) -> None:
         try:
             updated = await controller.simulate_hotspot_change(session)
             return _cool_route_outputs(updated, controller, "")
-        except ValueError as exc:
-            return _cool_route_error_outputs(session, str(exc))
+        except Exception:
+            return _cool_route_error_outputs(session, _safe_workflow_error("CoolRoute"))
 
     def reset():
         return (
@@ -427,8 +434,8 @@ def _build_construction_demo_tab(controller: ConstructionDemoController | None) 
         try:
             updated = await controller.run_demo(session)
             return _construction_outputs(updated, controller, "")
-        except ValueError as exc:
-            return _construction_error_outputs(session, str(exc))
+        except Exception:
+            return _construction_error_outputs(session, _safe_workflow_error("Construction"))
 
     def reset():
         return (

@@ -110,7 +110,10 @@ def test_construction_reset_callback_restores_pre_run_view() -> None:
 
     assert reset_outputs[0] is None
     assert reset_outputs[8].interactive is True
-    assert "Run the demo to compare the fixed construction schedules." in str(reset_outputs[1].value)
+    assert (
+        "Run the demo to compare the fixed construction schedules."
+        in str(reset_outputs[1].value)
+    )
 
 
 def test_about_tab_describes_implemented_architecture_and_boundaries() -> None:
@@ -122,3 +125,4 @@ def test_about_tab_describes_implemented_architecture_and_boundaries() -> None:
     assert "policy validation" in config
     assert "no database" in config
     assert "fixed scenario data only" in config
+    assert config.count("HeatFlow compares **modeled environmental thermal exposure**") == 1

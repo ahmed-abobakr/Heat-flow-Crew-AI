@@ -174,7 +174,11 @@ def build_providers(
         demo_routing
         if settings.routing_provider == "demo"
         else RoutingFallbackProvider(
-            ExternalRoutingProvider(routing_transport, settings.route_alternative_count),
+            ExternalRoutingProvider(
+                routing_transport,
+                settings.route_alternative_count,
+                settings.providers.routing_timeout_seconds,
+            ),
             demo_routing,
         )
     )

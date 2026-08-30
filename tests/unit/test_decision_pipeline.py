@@ -7,6 +7,7 @@ require a live LLM, an API key, a network connection, or CrewAI installed.
 from __future__ import annotations
 
 from pathlib import Path
+from time import monotonic, sleep
 
 import pytest
 from pydantic import ValidationError
@@ -322,6 +323,50 @@ class TestDecisionPipeline:
         )
         assert outcome.source is DecisionSource.DETERMINISTIC_FALLBACK
         assert outcome.policy_result.accepted is True
+
+    def test_hanging_producer_times_out_and_uses_fallback(self):
+        def producer(summary):
+            sleep(0.2)
+            return _decision(
+                action=ActionType.REPLAN_DELIVERIES,
+                selected="plan_02",
+                snapshot=summary.current_snapshot_id,
+            )
+
+        pipeline = DecisionPipeline(
+            ActionPolicyValidator(), decision_producer=producer, decision_timeout_seconds=0.01
+        )
+        started_at = monotonic()
+        outcome = pipeline.decide(
+            _summary(), current_snapshot_id="snap_1", current_plan_id="baseline"
+        )
+
+        assert monotonic() - started_at < 0.1
+        assert outcome.source is DecisionSource.DETERMINISTIC_FALLBACK
+        assert outcome.events[1].summary.startswith("Agent timed out.")
+
+    def test_hanging_producer_allows_only_one_outstanding_worker(self):
+        calls = 0
+
+        def producer(summary):
+            nonlocal calls
+            calls += 1
+            sleep(0.2)
+            return _decision(snapshot=summary.current_snapshot_id)
+
+        pipeline = DecisionPipeline(
+            ActionPolicyValidator(), decision_producer=producer, decision_timeout_seconds=0.01
+        )
+        first = pipeline.decide(
+            _summary(), current_snapshot_id="snap_1", current_plan_id="baseline"
+        )
+        second = pipeline.decide(
+            _summary(), current_snapshot_id="snap_1", current_plan_id="baseline"
+        )
+
+        assert first.events[1].summary.startswith("Agent timed out.")
+        assert second.source is DecisionSource.DETERMINISTIC_FALLBACK
+        assert calls == 1
 
     def test_pipeline_emits_structured_lifecycle_events(self):
         pipeline = DecisionPipeline(ActionPolicyValidator())
