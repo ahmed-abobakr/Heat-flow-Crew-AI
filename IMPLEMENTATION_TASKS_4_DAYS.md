@@ -494,25 +494,35 @@ Run the Delivery story from the brief: baseline → thermal conditions → const
 **Estimate:** 5 hours  
 **Depends on:** HF-07, HF-08, HF-10
 
-**Description:** Add purposeful agent orchestration without surrendering calculation or authorization to the LLM.
+**Description:** Add purposeful agent orchestration without surrendering calculation or authorization to the LLM. Build the CrewAI tool boundary, the three narrowly scoped roles, the `ActionPolicyValidator`, and a deterministic fallback so that a decision is the supervised, policy-validated output of an immutable pipeline — never an outcome the LLM may invent or apply directly. This is the decision layer that HF-13 and the HF-11 "pending validation" copy will consume.
 
-**Specification:**
+**Implementation specification:**
 
-- Implement tools that return structured deterministic summaries: thermal change, candidate plans/routes, comparison metrics and constraint-validation results.
-- Configure three narrowly scoped roles: Heat Analyst, Operations Agent and Decision Supervisor.
-- Require the Supervisor to output a Pydantic `AgentDecision` with an allowed action, known selected ID, concise evidence-grounded reason, alternatives and replan flag.
-- Add `ActionPolicyValidator` to reject unknown actions, missing IDs, invalid IDs, disallowed action/mode combinations and constraint failures.
-- Implement a deterministic decision fallback that selects the top validated candidate or `KEEP_CURRENT_PLAN` when CrewAI/LLM is unavailable.
-- Produce a high-level event log only; do not expose prompts, chain-of-thought or private reasoning.
+1. Add typed agent/output classes in `src/domain/models.py` and `src/domain/enums.py` only if needed, else reuse the existing `AgentDecision` (mode, action, selected_option_id, reason, alternatives_considered, requires_replan, input_snapshot_id, confidence). Add a `PolicyResult` carrying an `accepted` flag, ordered reason codes, the validated decision, and the snapshot/candidate-set it was validated against. Do not move outside the dependency rule: `src/domain/` never imports CrewAI, Gradio, HTTP clients, or concrete providers.
+2. Implement CrewAI tools in `src/agents/tools/` (`thermal_tools.py`, `routing_tools.py`, `optimization_tools.py`, `action_tools.py`) as thin adapters over deterministic application capabilities, following `Agent → typed tool input → application/engine method → typed tool output`. Tools return typed structured summaries only — thermal-change summaries, candidate plans/routes, comparison metrics, and constraint-validation results. Tools must not expose credentials, mutable global state, arbitrary HTTP, filesystem access, unrestricted execution, or the ability to apply an action or mutate session state.
+3. Configure exactly three narrowly scoped roles in `src/agents/` in the order Heat Intelligence Analyst → Operations Optimization Agent → Decision Supervisor, per ADR-008. Heat Analyst receives the structured snapshot comparison and calculated exposure summary and returns a concise operational heat-change summary (prohibited: calculating exposure or inventing thermal data). Operations Agent receives current state plus calculated candidate comparisons and returns a structured operational comparison (prohibited: creating unvalidated route/plan metrics). Decision Supervisor receives valid candidates, summaries, constraints, and preference, and must emit a typed `AgentDecision` (prohibited: applying an action or bypassing policy). Keep the logical roles as one crew; minimize calls over simulating a long conversation.
+4. Provide an `ActionPolicyValidator` in `src/policies/action_policy.py` implementing ADR-010 and the section 10.4 order (1) parse into the Pydantic schema, (2) verify action is known and allowed for the current mode, (3) verify the decision references the current operational and thermal snapshot (ADR-021 stale rejection), (4) verify the selected candidate exists and was considered, (5) verify it passed all hard constraints, (6) verify the material-improvement/no-action business rule (ADR-011), (7) produce an immutable `PolicyResult`, (8) allow the executor to act only on an accepted result. `KEEP_CURRENT_PLAN`/`NO_ACTION` must be first-class valid outcomes whenever no permitted alternative provides material improvement. No session state may change unless an accepted `PolicyResult` says so.
+5. Implement the deterministic decision fallback in `src/agents/fallback.py` per ADR-012 and section 10.5: when the agent service is absent, slow, malformed, or its decision is rejected, choose the lowest-cost valid candidate if it passes the improvement threshold; otherwise return `KEEP_CURRENT_PLAN`/`NO_ACTION`; run the fallback decision through the same `ActionPolicyValidator`; and label the event and UI explanation as a deterministic fallback decision. Agent failure must never produce an unsafe or unvalidated selection.
+6. Emit only structured high-level events per ADR-016: safe lifecycle events (crew start/success/failure) and concise metric-based explanations logged from typed events. Never expose prompts, raw CrewAI reasoning, chain-of-thought, private reasoning, provider payloads, or secrets. The `reason` must be grounded in verified comparison metrics; where practical, prefer UI explanations rendered from templates populated by verified metrics. `confidence` is informational only and never overrides policy.
+7. Keep the workflow deterministic per ADR-009: Python services own workflow sequence and state; CrewAI is invoked as a bounded decision component that cannot call arbitrary APIs or mutate application state. Configuration, thresholds, and constraints that feed policy remain versioned settings (ADR-020) so every decision is tied to the active policy configuration and snapshot.
 
 **Acceptance criteria:**
 
-- Agents receive calculated metrics rather than raw instructions to perform mathematics.
-- Invalid/unknown output and a plan that violates constraints are rejected.
-- With the LLM disabled, the same workflow still produces a policy-valid outcome labelled as deterministic fallback.
-- Tool/policy tests use mocks and never call a live LLM.
+- Agents receive calculated metrics (typed tool outputs), never raw instructions to perform mathematics or fabricate thermal/route data; domain/engine code imports neither CrewAI nor Gradio.
+- Invalid/unknown output, unknown or disallowed action/mode, stale snapshot/candidate, a selected candidate that was not considered or violates hard constraints, and a below-threshold change are each rejected against the section 10.4 order, and no state changes on rejection.
+- With the LLM disabled, the same workflow still produces a policy-valid outcome that passes the same `ActionPolicyValidator` and is labelled as a deterministic fallback decision in both the event log and the UI explanation.
+- `KEEP_CURRENT_PLAN`/`NO_ACTION` are produced when no permitted alternative provides material improvement, and are first-class accepted outcomes (not errors).
+- Tool/policy/fallback tests use mocks and mocked structured responses and never call a live LLM, require an API key, or make a network connection; the offline suite is green with every external provider disabled.
+- Only structured high-level events are exposed; no prompt, chain-of-thought, private reasoning, or secret becomes visible in events, UI, or logs.
 
-**Deliverables:** CrewAI tools/crew adapter, policy validator, fallback policy, agent/policy tests.
+**Tests:**
+
+- Add unit tests for `AgentDecision` validation boundaries and every `ActionPolicyValidator` rejection reason (unknown action, disallowed mode, stale snapshot, unknown/unconsidered candidate, constraint failure, below-threshold), plus the accepted paths and no-action first-class outcome, and confirm rejected decisions never mutate state.
+- Add deterministic-fallback tests covering absent/slow/malformed/rejected agent output: lowest-cost valid candidate selection, `KEEP_CURRENT_PLAN` below threshold, the fallback decision passing the same policy validator, and the safe/fallback event label.
+- Add tool adapter tests with mocked structured inputs/outputs asserting typed summaries are passed through and that tools cannot apply actions, mutate session state, or reach credentials/HTTP/filesystem.
+- Add a structural/dependency test that `src/domain/` and `src/engines/` import neither CrewAI nor Gradio, and that calling a tool can never trigger a live LLM; all tests run offline.
+
+**Deliverables:** `src/agents/tools/` typed tool adapters; `src/agents/` three-role crew adapter and `fallback.py`; `src/policies/action_policy.py` with `ActionPolicyValidator` and `PolicyResult`; agent/policy/fallback/tool unit tests; dependency-boundary structural tests; and a short manual note on invoking the decision pipeline with and without the LLM enabled.
 
 ## HF-13 — Connect agent decisions to both replan flows
 

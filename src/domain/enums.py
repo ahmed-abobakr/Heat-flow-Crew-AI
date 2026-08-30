@@ -49,3 +49,16 @@ class ActionType(StrEnum):
     REPLAN_PEDESTRIAN_ROUTE = "REPLAN_PEDESTRIAN_ROUTE"
     REQUEST_NEW_THERMAL_DATA = "REQUEST_NEW_THERMAL_DATA"
     RESCHEDULE_CONSTRUCTION_DEMO = "RESCHEDULE_CONSTRUCTION_DEMO"
+
+
+class PolicyReasonCode(StrEnum):
+    """Stable, ordered rejection reasons from the action policy validator."""
+
+    UNKNOWN_ACTION = "unknown_action"
+    ACTION_NOT_ALLOWED_FOR_MODE = "action_not_allowed_for_mode"
+    STALE_SNAPSHOT = "stale_snapshot"
+    UNKNOWN_OPTION = "unknown_option"
+    OPTION_NOT_CONSIDERED = "option_not_considered"
+    CONSTRAINT_FAILURE = "constraint_failure"
+    BELOW_MATERIAL_IMPROVEMENT = "below_material_improvement"
+    MISSING_SELECTION = "missing_selection"

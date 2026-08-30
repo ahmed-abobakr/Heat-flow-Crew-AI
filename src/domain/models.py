@@ -22,6 +22,7 @@ from src.domain.enums import (
     DecisionMode,
     IndoorOutdoor,
     JourneyPreference,
+    PolicyReasonCode,
     Priority,
     RouteMode,
 )
@@ -340,6 +341,29 @@ class AgentDecision(DomainModel):
             raise ValueError("alternatives_considered must not contain duplicates")
         if self.action in _SELECTION_ACTIONS and self.selected_option_id is None:
             raise ValueError("selected_option_id is required for a selection action")
+        return self
+
+
+class PolicyResult(DomainModel):
+    """Immutable authorization outcome; only an accepted result may be applied.
+
+    Carries the snapshot and candidate-set it was validated against so that
+    HF-13 may reject stale application attempts without reconstructing the
+    context.
+    """
+
+    decision: AgentDecision
+    accepted: bool
+    reason_codes: tuple[PolicyReasonCode, ...] = ()
+    current_snapshot_id: StableId
+    candidate_context_id: StableId
+
+    @model_validator(mode="after")
+    def validate_reason_codes(self) -> PolicyResult:
+        if self.accepted and self.reason_codes:
+            raise ValueError("an accepted decision must have no rejection reason codes")
+        if not self.accepted and not self.reason_codes:
+            raise ValueError("a rejected decision must have at least one reason code")
         return self
 
 
