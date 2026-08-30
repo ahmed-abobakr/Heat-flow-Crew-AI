@@ -583,30 +583,87 @@ TL demonstrates both primary modes with the LLM disabled, proving their results 
 
 # Day 4 — Reliability, polish, deployment, and demo rehearsal
 
-## HF-15 — Complete UI composition, visual hierarchy, and About page
+## HF-15 — Complete UI composition, evidence hierarchy, and About page
 
 **Priority:** P1  
 **Owner:** UIE  
 **Estimate:** 4 hours  
 **Depends on:** HF-09, HF-11, HF-14
 
-**Description:** Finish the single Gradio application so a judge can follow the product narrative quickly.
+**Description:** Finish the single Gradio application so a judge can follow the
+product narrative quickly while retaining the evidence, provenance, and safety
+boundaries of the implemented workflow. This is a presentation-composition
+task: it must not move calculations, constraints, decision selection, or
+application logic into Gradio callbacks.
 
 **Specification:**
 
-- Compose top-level tabs: Delivery Fleet, CoolRoute, Construction Demo and About / Architecture.
-- Add consistent KPI components, thermal source/freshness badges, fallback notices, and “modeled” terminology.
-- Build an About page showing the controlled architecture: providers → deterministic engines/optimizers → CrewAI decision → policy validation → action.
-- Use map/chart components only to clarify the route and comparison; ensure readable no-map fallback.
-- Keep UI state session-local/in-memory and ensure each demo can reset.
+- Compose four top-level tabs in a stable narrative order: `Delivery Fleet`,
+  `CoolRoute`, `Construction Demo`, and `About / Architecture`. Existing P0
+  delivery and pedestrian commands and session behavior must remain unchanged.
+- Establish a shared presentation pattern for every mode. Each populated result
+  must show: scenario/journey context; baseline/current and selected-option
+  comparison; modeled thermal exposure and applicable operational trade-offs;
+  action and selected option; high-level lifecycle events; and safe outcome
+  wording. Reuse presentation helpers/view models where practical, but do not
+  force different workflows into a shared mutable state object.
+- Show thermal provenance without ambiguity: source, freshness
+  (`LIVE`/`CACHED`/`SIMULATED`), observation/forecast time, and retrieval time.
+  When a provider, route source, or CrewAI path is degraded, display the
+  existing safe fallback status (for example, cached/simulated data, demo route
+  geometry, or deterministic fallback decision) adjacent to the affected
+  result. Never label fallback data as live.
+- Use “modeled thermal exposure”, “relative thermal risk”, and the approved
+  non-medical disclaimer wording. Preserve the explicit Construction Demo
+  label and its statement that it is not integrated with a live
+  construction-management system.
+- Build an `About / Architecture` page from the implemented architecture, not
+  aspirational features. It must show the controlled flow:
+  `normalized providers/repository data → deterministic risk, exposure, and
+  optimization → bounded CrewAI or deterministic fallback selection → policy
+  validation → authorized in-memory session-state update`. Explain that
+  Construction is fixed-data/demo-only, no database is used, and no raw
+  prompts, chain-of-thought, credentials, or provider payloads are shown.
+- Render structured operational events/timelines and template-based metric
+  explanations only. Do not expose raw CrewAI reasoning, prompts, secret
+  values, stack traces, or vendor payloads.
+- Use maps/charts only where they clarify a route or before/after comparison.
+  Every visual must have a readable table/markdown fallback containing the
+  same decision-relevant metrics; a rendering failure must not block the demo.
+- Keep browser state strictly session-local and in memory. Each tab reset must
+  discard its state and restore the pre-run view; the next run creates a fresh
+  workflow/session. Callbacks delegate to existing controllers/services and
+  render their returned view data only—no direct provider, engine, optimizer,
+  CrewAI, policy, repository, or action-executor calls from the UI.
+- Keep the page startup-safe with demo data and disabled external providers;
+  do not add browser-shared caches, persistence, authentication, or new
+  production-management controls.
 
 **Acceptance criteria:**
 
-- All P0 demo actions are reachable in one or two clicks from the relevant tab.
-- No screen implies live data when data is cached/simulated.
-- The architecture page accurately represents the implemented flow.
+- All P0 demo actions are reachable in one or two clicks from their relevant
+  tab; Delivery, CoolRoute, and Construction Demo can each reset and rerun in
+  the same browser session without affecting another tab/session.
+- Every populated mode makes its recommendation/action auditable from visible
+  calculated metrics, current snapshot/provenance, candidate comparison, and
+  safe event history. The UI does not recalculate or override any of them.
+- No screen implies live data when data is cached or simulated, and every
+  degraded provider/agent path has a clear, non-secret fallback label.
+- Maps/charts are supplementary: hiding or failing them leaves the full
+  decision comparison, explanation, and action understandable from the
+  no-map fallback.
+- The About / Architecture page accurately represents the implemented modular
+  monolith, provider/data boundaries, deterministic core, bounded agent or
+  fallback decision, policy authorization, and session-local state. It makes
+  no production-integration or medical-safety claim.
+- UI tests run offline and cover tab composition, provenance/freshness and
+  fallback labels, reset/session isolation, safe error rendering, and the
+  absence of direct business-logic calls from callbacks. Existing Delivery and
+  CoolRoute UI tests remain green.
 
-**Deliverables:** composed Gradio UI, reset behavior, About page.
+**Deliverables:** composed Gradio UI; shared presentation/provenance helpers as
+needed; session-local reset behavior for all tabs; implemented About /
+Architecture page; offline UI smoke/acceptance tests.
 
 ## HF-16 — Add resilience, observability, and security hardening
 

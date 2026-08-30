@@ -98,6 +98,7 @@ class ConstructionWorkflowResult(BaseModel):
 
     state: ConstructionWorkflowState
     scenario: ConstructionScenario
+    thermal_snapshot: ThermalSnapshot
     schedule_result: ConstructionSchedulingResult
     decision_context: ConstructionDecisionContext | None = None
     events: tuple[ConstructionOperationalEvent, ...] = ()
@@ -157,6 +158,7 @@ class ConstructionDemoService:
         return ConstructionWorkflowResult(
             state=state,
             scenario=scenario,
+            thermal_snapshot=snapshot,
             schedule_result=schedule_result,
             decision_context=self._decision_context(schedule_result, context_id),
             events=events,

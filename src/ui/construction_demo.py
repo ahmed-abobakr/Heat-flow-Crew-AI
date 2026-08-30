@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
+from src.domain.enums import DataFreshness
 from src.services.construction_demo_service import (
     ConstructionDemoService,
     ConstructionWorkflowResult,
@@ -75,7 +76,7 @@ def construction_demo_view(
     """Format supplied HF-14 data only; no schedule/metric calculation occurs here."""
     return ConstructionDemoView(
         summary_markdown=_summary(result),
-        provenance_markdown=_provenance(result),
+        provenance_markdown=_provenance(result, timezone),
         decision_markdown=_decision(result, decision),
         high_risk_markdown=_high_risk(result),
         kpi_rows=_kpi_rows(result),
@@ -126,15 +127,26 @@ def _before_after(scheduling) -> str:
     )
 
 
-def _provenance(result: ConstructionWorkflowResult) -> str:
+def _provenance(result: ConstructionWorkflowResult, timezone: str) -> str:
     scenario = result.scenario
     scheduling = result.schedule_result
+    snapshot = result.thermal_snapshot
+    if snapshot.freshness is DataFreshness.LIVE:
+        label, freshness = "Live thermal data", DataFreshness.LIVE.value
+    elif snapshot.freshness is DataFreshness.CACHED:
+        label, freshness = "Cached thermal data", DataFreshness.CACHED.value
+    else:
+        label, freshness = "Simulated thermal data used for this demo", DataFreshness.SIMULATED.value
     return (
         "### Data provenance\n"
         f"- **Scenario:** `{scenario.scenario_id}` — {len(scenario.tasks)} fixed task(s)."
         f"\n- **Original schedule:** `{scheduling.original_schedule_id}`."
         f"\n- **Alternative schedule:** `{scheduling.alternative_schedule_id}`."
-        f"\n- **Metric snapshot:** `{scheduling.input_snapshot_id or _UNAVAILABLE}`."
+        f"\n- **Thermal source:** **{label}** from `{snapshot.source}`."
+        f"\n- **Observation/forecast time:** `{_timestamp(snapshot.observation_time, timezone)}`."
+        f"\n- **Retrieved:** `{_timestamp(snapshot.retrieved_at, timezone)}`."
+        f"\n- **Metric snapshot:** `{scheduling.input_snapshot_id or _UNAVAILABLE}`; "
+        f"freshness: `{freshness}`."
         f"\n- **Configuration version:** `{scheduling.configuration_version}`."
     )
 

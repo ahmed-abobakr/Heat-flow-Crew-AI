@@ -64,6 +64,9 @@ def test_summary_and_provenance_list_required_details() -> None:
 
     assert "construction_schedule_original" in view.provenance_markdown
     assert "construction_thermal_forecast" in view.provenance_markdown
+    assert "Simulated thermal data used for this demo" in view.provenance_markdown
+    assert "Observation/forecast time" in view.provenance_markdown
+    assert "Retrieved:" in view.provenance_markdown
     assert any(
         "high-risk conflict(s)" in row[-1] or "conflict" in view.summary_markdown
         for row in view.summary_markdown
@@ -90,3 +93,32 @@ def test_build_app_includes_construction_tab() -> None:
         isinstance(component, gr.Button) and component.value == "Reset demo"
         for component in app.blocks.values()
     )
+
+
+def test_construction_reset_callback_restores_pre_run_view() -> None:
+    controller, _ = _controller()
+    app = build_app(Settings(_env_file=None), construction_controller=controller)
+    callbacks = {
+        entry.fn.__name__: entry.fn
+        for entry in app.fns.values()
+        if callable(getattr(entry, "fn", None))
+    }
+
+    run_outputs = asyncio.run(callbacks["run"](None))
+    assert run_outputs[0] is not None
+    reset_outputs = callbacks["reset"]()
+
+    assert reset_outputs[0] is None
+    assert reset_outputs[8].interactive is True
+    assert "Run the demo to compare the fixed construction schedules." in str(reset_outputs[1].value)
+
+
+def test_about_tab_describes_implemented_architecture_and_boundaries() -> None:
+    app = build_app(Settings(_env_file=None))
+    config = str(app.get_config_file())
+
+    assert "About / Architecture" in config
+    assert "deterministic fallback selection" in config
+    assert "policy validation" in config
+    assert "no database" in config
+    assert "fixed scenario data only" in config

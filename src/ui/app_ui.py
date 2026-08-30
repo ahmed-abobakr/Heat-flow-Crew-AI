@@ -37,8 +37,10 @@ def build_app(
             _build_delivery_tab(delivery_controller)
         with gr.Tab("CoolRoute"):
             _build_cool_route_tab(cool_route_controller)
-        with gr.Tab("Construction demo"):
+        with gr.Tab("Construction Demo"):
             _build_construction_demo_tab(construction_controller)
+        with gr.Tab("About / Architecture"):
+            _build_about_tab()
     return app
 
 
@@ -456,6 +458,45 @@ def _build_construction_demo_tab(controller: ConstructionDemoController | None) 
     ]
     run_button.click(run, inputs=session_state, outputs=output_components)
     reset_button.click(reset, outputs=output_components)
+
+
+def _build_about_tab() -> None:
+    """Render the implemented architecture and product boundaries without workflow logic."""
+    gr.Markdown(
+        """## About HeatFlow AI
+
+HeatFlow compares **modeled environmental thermal exposure** to support
+operational comparisons. It is not medical advice, does not predict heat
+illness, and does not guarantee safety.
+
+### Implemented decision flow
+
+```text
+Normalized provider or repository data
+  → deterministic thermal-risk, exposure, and optimization calculations
+  → bounded CrewAI selection or deterministic fallback selection
+  → policy validation against the current snapshot and candidate set
+  → authorized in-memory session-state update
+```
+
+Providers supply normalized inputs. Deterministic Python calculates metrics,
+constraints, and rankings. An agent can select only from validated candidates;
+when that path is unavailable, the deterministic fallback follows the same
+policy validation. The UI displays the resulting metrics, provenance, and safe
+high-level events—it does not calculate or authorize decisions.
+
+### Demo boundaries
+
+- Delivery Fleet and CoolRoute are the functional MVP workflows.
+- Construction Demo uses fixed scenario data only; it is not integrated with a
+  live construction-management system.
+- The application is a single Gradio/Python process with session-local,
+  in-memory workflow state and no database.
+- Thermal source/freshness and fallback status are shown with each result.
+- Raw provider payloads, credentials, prompts, and private agent reasoning are
+  never displayed.
+"""
+    )
 
 
 def _construction_outputs(
