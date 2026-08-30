@@ -363,28 +363,44 @@ TL demonstrates a startable app, validates all demo data, and runs the determini
 **Estimate:** 5 hours  
 **Depends on:** HF-08
 
-**Description:** Make the delivery proof understandable in under two minutes.
+**Description:** Present the immutable HF-08 delivery workflow coherently in one Gradio tab. A dispatcher must be able to identify the input snapshot, constrained alternatives, calculated trade-off, and replan state in under two minutes—without UI-side calculations or unvalidated action claims.
 
-**Specification:**
+**Implementation specification:**
 
-- Add a `Delivery Fleet` tab with `Run Demo` and `Simulate Thermal Change` controls.
-- Display depot, driver, stops, priorities, sequence, current thermal data and its source/freshness label.
-- Render baseline and selected route (map where practical; a route/segment visualization is an acceptable fallback).
-- Add side-by-side KPI cards/table: distance, travel time, modeled exposure, high-heat minutes, delivery delay and constraint status.
-- Display a concise event/activity timeline and decision explanation based only on service metrics.
-- Clearly show “simulated” for demo inputs and “modeled” for results.
+1. Build the `Delivery Fleet` tab as a presentation adapter over `DeliveryWorkflowResult`, `DeliveryWorkflowState`, `DeliveryDecisionContext`, `ProviderStatusRecord`, and `OperationalEvent`. Keep presentation DTO/mapping functions deterministic and side-effect free; they may format UTC timestamps in the configured `Africa/Cairo` display timezone, round already-calculated values, select approved wording, and prepare chart/table data, but must not calculate exposure, cost, deltas, eligibility, rank, route selection, or materiality.
+2. Wire session-local Gradio state only. It must retain the caller-owned `DeliveryWorkflowSession`, latest `DeliveryWorkflowState`, and latest result required by the next callback; browser sessions must not share state. Provide an explicit `Reset demo` control that discards this state and restores the pre-run tab. Do not write workflow data to disk or use module-global mutable workflow state.
+3. Provide exactly these delivery commands:
+   - `Run demo` invokes the injected HF-08 initial-planning command once for the session cycle and renders its returned result.
+   - `Simulate material thermal change` is disabled until an initial state exists, then invokes the injected HF-08 provider-aware re-evaluation command with the approved changed-snapshot selector. It must render `PENDING_REPLAN_DECISION`, `NO_REPLAN_REQUIRED`, or `INSUFFICIENT_THERMAL_DATA` exactly as returned.
+   - No callback imports an engine/provider, constructs a provider, reads a fixture directly, calls CrewAI/LLM, applies a plan, or decides an action. The UI may show the HF-07 optimizer recommendation as **pending validation**; it must not label it selected/applied until HF-12/HF-13 provide an authorized application result.
+4. Before a run, show the approved demo-scenario and product-limitation copy from `docs/approved-ui-copy.md`. After a run, show an operation summary containing scenario ID, driver, depot, ordered stops, stop priorities, baseline plan ID, active/reference plan ID, and active snapshot ID. Use only values returned by HF-08 or the validated scenario summary supplied by the application composition layer.
+5. Render snapshot and provider provenance prominently: source, freshness, observation time, retrieval time, snapshot ID, provider resource/outcome, and safe fallback reason where present. Use the approved live/cached/simulated/fallback wording; never infer `live`, call simulated data real-time, expose credentials/raw provider payloads, or hide a fallback.
+6. Render all retained candidate comparisons, including ineligible plans, in a stable table. Include plan ID, eligibility/constraint reasons, distance, travel time, modeled thermal exposure, high-heat minutes, delivery delay, weighted cost/rank when available, and baseline/reference deltas. Display unavailable/incomplete values as unavailable—not zero. Clearly identify baseline, active/reference, optimizer recommendation, and ineligible alternatives. If `comparison_data_status` is `carried_forward`, state that metrics remain from the named last-scored snapshot because the current thermal change was below threshold; do not present them as freshly rescored.
+7. Render a side-by-side baseline-versus-reference/recommended KPI view using supplied comparison values only. Include distance, travel time, modeled thermal exposure, high-heat minutes, delivery delay, constraint eligibility, and stated deltas. Use a readable table/card fallback for every visualization.
+8. Render route geometry from the validated plans or returned provider-routed scenario as a simple map/segment plot when available. A route-segment sequence visualization is the required fallback; rendering failure must show the approved `Map unavailable; metrics remain available`-style notice while retaining the full KPI table. The renderer must not obtain geometry from a provider.
+9. Render the safe ordered event timeline from `OperationalEvent` objects only. Show timestamp, stage, status, and summary; preserve event order and correlation/snapshot IDs where useful. Render concise explanation text from approved templates and supplied metrics/statuses, never raw logs, prompts, chain-of-thought, or agent reasoning.
+10. Handle safe service errors and loading states in the callback boundary. Disable only the command that cannot run, retain the last valid rendered result, and show a concise actionable error without stack traces, secrets, raw payloads, or hidden reasoning. Support demo-only startup with all external providers unavailable.
 
 **Acceptance criteria:**
 
-- A user can see what was optimized, compare plans, and understand the selected action without reading logs.
-- UI never recalculates business metrics or calls providers directly.
-- The changed thermal snapshot visibly creates either a validated replan or an explained no-action outcome.
+- From a clean browser session, a user can run `delivery_thermal_initial` in one click and see simulated/demo disclosure, input snapshot provenance, baseline/current/recommended plan IDs, all candidate constraint states, calculated KPI trade-offs, and ordered activity events without opening server logs.
+- The presentation reproduces the values, IDs, statuses, source/freshness metadata, and event order supplied by a fixture-backed HF-08 result; it does not recompute or alter any business value. UI tests must prove that Gradio callbacks do not call providers, engines, optimizers, CrewAI, policy validation, or plan application directly.
+- The changed-snapshot control is unavailable before initial planning. With `delivery_thermal_changed`, it visibly renders the HF-08 pending-decision context and prior/current comparison relationship. With `delivery_thermal_minor_change`, it visibly renders `NO_REPLAN_REQUIRED`, preserves the active plan, and marks comparisons `carried_forward` with their last-scored snapshot provenance. An insufficient-data status is explicit and never shown as no action.
+- No screen claims that an optimizer recommendation is selected, authorized, or applied before the HF-12/HF-13 handoff exists. No screen claims live/real-time data for cached or simulated inputs.
+- The tab remains readable when map/chart rendering is unavailable, when providers fall back, and after a safe service error. Reset creates a fresh session-local workflow with no state leakage between two Gradio sessions.
+- Visible terminology uses approved “modeled thermal exposure,” “relative thermal risk,” “simulated thermal data,” “cached thermal data,” and no-medical-advice language from `docs/approved-ui-copy.md` and `docs/mvp-contract.md`.
 
-**Deliverables:** delivery tab, visualizations, UI smoke test/checklist.
+**Tests:**
+
+- Add presentation-mapper unit tests using fixed `DeliveryWorkflowResult` fixtures for initial, material-change, no-replan/carried-forward, ineligible, incomplete, and provider-fallback states. Assert values are formatted/rendered from DTO fields and unavailable metrics never become zero.
+- Add callback tests with a fake injected delivery service/session. Assert command ordering and enabled/disabled state; one initial/re-evaluation service call per click; no direct provider/engine/optimizer/CrewAI/policy/application calls; safe error rendering; and reset/session isolation.
+- Add Gradio smoke checks that the Delivery Fleet tab builds without credentials or network access, all required components are present, map fallback leaves KPIs visible, freshness/fallback labels are truthful, event order matches the service result, and approved/prohibited terminology is enforced.
+
+**Deliverables:** `src/ui` delivery-tab composition and pure presentation mappers, session-local callback/controller wiring, KPI/candidate/event/route fallback renderers, UI unit/callback/smoke tests, and a short manual checklist for the Day 2 delivery story.
 
 ## Day 2 exit review
 
-Run the Delivery story from the brief: baseline → thermal conditions → alternatives → selected valid plan → simulated heat change → replan/no action. BO signs off only if the displayed trade-off remains operationally credible.
+Run the Delivery story from the brief: baseline → thermal conditions → constrained alternatives → pending optimizer recommendation → simulated heat change → pending replan/no-action outcome. BO signs off only if the displayed trade-off remains operationally credible; authorized selection/application remains HF-12/HF-13 work.
 
 ---
 

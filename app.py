@@ -1,13 +1,46 @@
 """Hugging Face Spaces entry point for HeatFlow AI."""
 
+from pathlib import Path
+
 from src.config import configure_logging, get_settings
+from src.domain.scenario_repository import ScenarioRepository
+from src.engines.delivery_constraints import DeliveryConstraintValidator
+from src.engines.delivery_optimizer import DeliveryOptimizer
+from src.engines.route_exposure import RouteExposureEngine
+from src.providers.factory import build_providers
+from src.services.delivery_baseline_service import DeliveryBaselineService
+from src.services.delivery_optimization_service import DeliveryOptimizationService
+from src.services.delivery_service import DeliveryService
 from src.ui.app_ui import build_app
+from src.ui.delivery_fleet import DeliveryFleetController
 
 
 def create_app():
     settings = get_settings()
     configure_logging(settings)
-    return build_app(settings)
+    repository = ScenarioRepository(Path("data"))
+    providers = build_providers(settings, repository)
+    optimization_service = DeliveryOptimizationService(
+        DeliveryBaselineService(
+            repository,
+            DeliveryConstraintValidator(settings.delivery, settings.configuration_version),
+        ),
+        DeliveryOptimizer(settings.delivery, settings.configuration_version),
+    )
+    delivery_service = DeliveryService(
+        optimization_service,
+        RouteExposureEngine(settings.thermal_risk, settings.configuration_version),
+        settings.thermal_risk,
+        providers.thermal,
+        providers.routing,
+        live_provider_cache_ttl_seconds=settings.cache_ttl_seconds,
+    )
+    return build_app(
+        settings,
+        DeliveryFleetController(
+            delivery_service, repository.load_delivery_scenario(), settings.timezone
+        ),
+    )
 
 
 demo = create_app()

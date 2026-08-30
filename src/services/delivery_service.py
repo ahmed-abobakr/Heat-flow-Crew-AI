@@ -17,7 +17,14 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from src.config import ThermalRiskSettings
 from src.domain.enums import ActionType, DataFreshness, RouteMode
-from src.domain.models import Coordinate, DeliveryPlan, RoutePlan, ThermalSnapshot, TimeInterval
+from src.domain.models import (
+    Coordinate,
+    DeliveryPlan,
+    DeliveryScenario,
+    RoutePlan,
+    ThermalSnapshot,
+    TimeInterval,
+)
 from src.engines.delivery_optimizer import DeliveryCandidateComparison, DeliveryOptimizationResult
 from src.engines.models import RouteExposureResult, ScoreStatus
 from src.engines.route_exposure import RouteExposureEngine
@@ -228,6 +235,10 @@ class DeliveryWorkflowResult(BaseModel):
     replan_status: ReplanStatus
     material_change: MaterialThermalChange | None = None
     provider_statuses: tuple[ProviderStatusRecord, ...] = ()
+    # Retain the exact validated geometry that was used for scoring.  Provider
+    # orchestration may replace fixture routes before this immutable result is
+    # produced, so consumers must not reload the fixture to render the route.
+    delivery_scenario: DeliveryScenario | None = None
     events: tuple[OperationalEvent, ...]
 
 
@@ -359,6 +370,7 @@ class DeliveryService:
             decision_context=self._decision_context(optimization, context_id),
             replan_status=ReplanStatus.INITIAL_EVALUATION,
             provider_statuses=provider_statuses,
+            delivery_scenario=scenario,
             events=events,
         )
 
@@ -406,7 +418,11 @@ class DeliveryService:
         )
         if change.status is ReplanStatus.INSUFFICIENT_THERMAL_DATA:
             return DeliveryWorkflowResult(
-                state=state, replan_status=change.status, material_change=change, events=base_events
+                state=state,
+                replan_status=change.status,
+                material_change=change,
+                delivery_scenario=scenario,
+                events=base_events,
             )
         if not change.requires_replan:
             current_context_id = self._context_id(
@@ -427,6 +443,7 @@ class DeliveryService:
                 state=current_state,
                 replan_status=ReplanStatus.NO_REPLAN_REQUIRED,
                 material_change=change,
+                delivery_scenario=scenario,
                 events=base_events,
             )
 
@@ -470,6 +487,7 @@ class DeliveryService:
             decision_context=self._decision_context(optimization, context_id),
             replan_status=ReplanStatus.PENDING_REPLAN_DECISION,
             material_change=change,
+            delivery_scenario=scenario,
             events=events,
         )
 
