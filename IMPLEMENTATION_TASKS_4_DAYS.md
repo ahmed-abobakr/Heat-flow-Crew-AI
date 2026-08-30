@@ -873,23 +873,95 @@ resolution notes; QA release recommendation and TL readiness sign-off.
 **Estimate:** 3 hours  
 **Depends on:** HF-16, HF-17
 
-**Description:** Package the app as a reproducible single-Space deployment.
+**Description:** Package the HF-17-approved release as a reproducible, offline-safe,
+single-process Hugging Face Gradio Space. This task prepares and verifies the
+repository and operational documentation; publishing a Space or entering real
+Secrets remains a release-owner action.
 
 **Specification:**
 
-- Ensure the Gradio entry point, dependency file and Space metadata satisfy the selected Hugging Face SDK/runtime.
-- Document required optional Secrets: `FORTYGUARD_API_KEY`, `LLM_API_KEY`, `LLM_MODEL`, `ROUTING_API_KEY` and provider modes.
-- Set safe defaults that run the deterministic demo without secrets.
-- Add setup, configuration, local run, test and deployment instructions to README.
-- Verify a clean environment startup and at least one full demo path.
+- Add version-controlled Hugging Face Space metadata to the repository README
+  for the Gradio SDK. It must identify `app.py` as the app file and use an SDK
+  version compatible with the constrained Gradio dependency range. Keep the
+  Space title/description and visible safety wording consistent with the MVP;
+  do not present simulated or cached thermal data as live.
+- Keep `app.py` as an import-safe Space entry point: constructing the exported
+  Gradio application must not call `launch()`, read a local credential file, or
+  require network access. The process remains one Gradio application with
+  repository scenarios and session/in-memory state only—no database,
+  migrations, background worker, queue, broker, or hosted model.
+- Audit the deployment dependency manifest. Constrain runtime dependencies to
+  the supported Python/Gradio/Pydantic/HTTP client set, keep development-only
+  tooling out of the Space runtime where practical, and document the supported
+  Python version. Confirm ignored files exclude `.env`, virtual environments,
+  logs, and generated local artifacts; do not add an actual credential or
+  provider response to the repository.
+- Define and document a capability-accurate configuration matrix. Separate
+  public mode flags and endpoints from optional Space Secrets, specify their
+  defaults and validation/failure behaviour, and state which integrations are
+  actually wired in this MVP:
+  - deterministic demo is the required no-secret default (`DEMO_MODE=true`,
+    demo/auto thermal resolution, demo routing, and LLM disabled);
+  - live FortyGuard requires `THERMAL_DATA_MODE=live`,
+    `FORTYGUARD_INTEGRATION_ENABLED=true`, an approved absolute HTTPS
+    `FORTYGUARD_BASE_URL`, and the `FORTYGUARD_API_KEY` Space Secret;
+  - external routing requires `ROUTING_PROVIDER=external` and
+    `ROUTING_API_KEY`; remote LLM use requires `LLM_ENABLED=true`, `LLM_MODEL`,
+    `LLM_BASE_URL`, and `LLM_API_KEY`. Do not claim that adding Secrets alone
+    enables a provider unless its production adapter is wired and exercised;
+    otherwise label it configured-but-unavailable and retain the deterministic
+    fallback.
+- Document setup, local run, offline quality commands, Space configuration,
+  Secrets entry, reset/session behaviour, provider/fallback behaviour,
+  data-source/freshness labels, limitations, and the single-process
+  architecture. State that restart clears in-memory/session state and that the
+  product provides modeled exposure comparisons, not medical or safety claims.
+- Add a deployment-readiness record in `docs/` that names the revision tested,
+  exact clean-environment commands/results, metadata and dependency checks,
+  no-secret startup evidence, one complete deterministic Delivery or CoolRoute
+  workflow, and any provider capability limitations. Reference the completed
+  HF-17 QA/TL evidence; record only safe categories/identifiers, never secrets,
+  prompts, raw payloads, or stack traces.
+- Run a clean-environment, network-disabled readiness check with no `.env` or
+  provider credentials: install from the deployment manifest, import/build the
+  Space application, and execute the chosen deterministic workflow. Confirm
+  that invalid explicit live configuration fails at startup with a safe,
+  actionable configuration category, while missing optional credentials select
+  demo mode. Run the documented quality suite and `git diff --check`.
+- Treat the Architecture §19 timing limits as engineering targets. Record
+  measured warm-start/deterministic-demo timings when the environment permits,
+  but do not turn noisy shared-host timing into an acceptance failure. Verify
+  instead that startup does not make outbound calls and that external paths
+  retain the HF-16 timeout, retry, bounded-worker, and truthful fallback
+  behaviour.
+- Do not create, publish, or modify a remote Hugging Face Space, configure
+  production Secrets, or invoke live providers without explicit release-owner
+  authorization. Supply a concise handoff checklist for those manual actions.
 
 **Acceptance criteria:**
 
-- The application starts in Space-compatible demo mode without credentials.
-- Adding valid Secrets enables the live integrations without code changes.
-- README includes limitations, architecture, data labels and demo instructions.
+- The repository is recognized as a Gradio Space using version-controlled
+  metadata and `app.py`; its constrained runtime dependency manifest installs
+  in the documented supported Python environment.
+- With network access disabled and no `.env`/Secrets, the application builds
+  successfully and a deterministic Delivery or CoolRoute path completes with
+  simulated/cached provenance and no live-data claim. No startup network call,
+  credential requirement, database, or external infrastructure dependency is
+  introduced.
+- The README and configuration matrix accurately distinguish defaults, public
+  configuration, Space Secrets, validation rules, live wiring status, and
+  deterministic fallback. A valid secret is never committed or printed, and
+  unsupported live adapters are not represented as operational.
+- The deployment-readiness record contains reproducible clean-environment
+  evidence, HF-17 release-evidence reference, dependency/metadata checks,
+  workflow result, known limitations, and the manual Space handoff checklist.
+- The documented offline tests, lint/format checks, and diff check pass. No P0
+  HF-17 defect is reopened; existing HF-16 timeout/retry/fallback, audit, and
+  safe-error guarantees remain intact.
 
-**Deliverables:** Space-ready repository, README, secret/configuration guide.
+**Deliverables:** Space-ready repository and metadata; deployment-focused
+README; accurate Secret/configuration and capability matrix; clean-environment
+deployment-readiness record; release-owner Space handoff checklist.
 
 ## HF-19 — Rehearse and package the judge demonstration
 

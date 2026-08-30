@@ -24,11 +24,16 @@ from src.ui.construction_demo import ConstructionDemoController
 from src.ui.cool_route import CoolRouteController
 from src.ui.delivery_fleet import DeliveryFleetController
 
+PROJECT_ROOT = Path(__file__).resolve().parent
+
 
 def create_app():
     settings = get_settings()
     configure_logging(settings)
-    repository = ScenarioRepository(Path("data"))
+    # Resolve repository fixtures from this module, not the process working
+    # directory. Hugging Face Spaces invokes ``app.py`` from the repository
+    # root, but this also keeps import/build readiness checks reproducible.
+    repository = ScenarioRepository(PROJECT_ROOT / "data")
     providers = build_providers(settings, repository)
     optimization_service = DeliveryOptimizationService(
         DeliveryBaselineService(
