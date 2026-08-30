@@ -7,7 +7,7 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from src.domain.enums import JourneyPreference, RouteMode
+from src.domain.enums import ActionType, JourneyPreference, RouteMode
 from src.domain.models import PedestrianJourney, RoutePlan, ThermalSnapshot, TimeInterval
 from src.domain.scenario_repository import ScenarioRepository
 from src.engines.pedestrian_optimizer import (
@@ -87,11 +87,36 @@ class PedestrianWorkflowState(BaseModel):
     scenario_id: str
     preference: JourneyPreference
     active_snapshot_id: str
+    active_snapshot_retrieved_at: datetime | None = None
     reference_route_id: str | None = None
     candidate_context_id: str
     previous_snapshot_id: str | None = None
     active_comparisons: tuple[PedestrianRouteComparison, ...] = ()
     previous_comparisons: tuple[PedestrianRouteComparison, ...] = ()
+    applied_decision_ids: tuple[str, ...] = ()
+
+
+class AuthorizedRouteApplication(BaseModel):
+    """Minimal HF-13 authorization handoff; policy owns how it is created."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    decision_id: str
+    accepted: bool
+    action: ActionType
+    input_snapshot_id: str
+    candidate_context_id: str
+    selected_route_id: str | None = None
+
+
+class RouteApplicationResult(BaseModel):
+    """Result of applying a current, accepted policy decision to session state."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    state: PedestrianWorkflowState
+    applied: bool
+    events: tuple[PedestrianOperationalEvent, ...] = ()
 
 
 class PedestrianWorkflowResult(BaseModel):
@@ -195,6 +220,74 @@ class PedestrianService:
             session,
         )
 
+    def apply_authorized_route(
+        self,
+        state: PedestrianWorkflowState,
+        optimization: PedestrianOptimizationResult,
+        authorization: AuthorizedRouteApplication,
+    ) -> RouteApplicationResult:
+        """Apply only a current accepted selection; duplicate decisions are no-ops."""
+        if not authorization.accepted:
+            raise ValueError("pedestrian_route_application_not_authorized")
+        if (
+            authorization.input_snapshot_id != state.active_snapshot_id
+            or authorization.candidate_context_id != state.candidate_context_id
+        ):
+            raise ValueError("stale_pedestrian_decision_context")
+        if authorization.decision_id in state.applied_decision_ids:
+            return RouteApplicationResult(state=state, applied=False)
+        if authorization.action not in {
+            ActionType.REPLAN_PEDESTRIAN_ROUTE,
+            ActionType.SELECT_ALTERNATIVE_ROUTE,
+            ActionType.KEEP_CURRENT_PLAN,
+            ActionType.NO_ACTION,
+        }:
+            raise ValueError("unsupported_pedestrian_application_action")
+        eligible_ids = {item.route_id for item in optimization.comparisons if item.eligible}
+        if authorization.action in {
+            ActionType.REPLAN_PEDESTRIAN_ROUTE,
+            ActionType.SELECT_ALTERNATIVE_ROUTE,
+        }:
+            if (
+                authorization.selected_route_id is None
+                or authorization.selected_route_id not in eligible_ids
+            ):
+                raise ValueError("unauthorized_or_ineligible_pedestrian_route")
+        else:
+            if authorization.selected_route_id not in {None, state.reference_route_id}:
+                raise ValueError("pedestrian_no_action_must_keep_active_route")
+        selected_route_id = authorization.selected_route_id or state.reference_route_id
+        if selected_route_id is not None and selected_route_id not in eligible_ids:
+            raise ValueError("active_pedestrian_route_is_not_eligible")
+        applied_state = state.model_copy(
+            update={
+                "reference_route_id": selected_route_id,
+                "applied_decision_ids": (*state.applied_decision_ids, authorization.decision_id),
+            }
+        )
+        changed = authorization.action in {
+            ActionType.REPLAN_PEDESTRIAN_ROUTE,
+            ActionType.SELECT_ALTERNATIVE_ROUTE,
+        }
+        event_timestamp = state.active_snapshot_retrieved_at or next(
+            (c.exposure_retrieved_at for c in optimization.comparisons if c.exposure_retrieved_at),
+            None,
+        )
+        event = PedestrianOperationalEvent(
+            timestamp=event_timestamp or datetime.now(),
+            correlation_id=state.candidate_context_id,
+            scenario_id=state.scenario_id,
+            snapshot_id=state.active_snapshot_id,
+            stage="route_application",
+            status="applied" if changed else "no_action",
+            summary=(
+                f"Authorized pedestrian route applied: {selected_route_id}."
+                if changed
+                else "Authorized decision kept the current pedestrian route."
+            ),
+        )
+        return RouteApplicationResult(state=applied_state, applied=True, events=(event,))
+
     def _evaluate(
         self,
         journey: PedestrianJourney,
@@ -210,11 +303,15 @@ class PedestrianService:
             route.id: self._score(route, snapshot, session) for route in journey.candidate_routes
         }
         optimization = self._optimizer.optimize(journey, exposures, reference_route_id)
-        context_id = f"{journey.scenario_id}:{snapshot.id}:{self._optimizer.configuration_version}"
+        context_id = (
+            f"{journey.scenario_id}_{snapshot.id}_"
+            f"{self._optimizer.configuration_version.replace('.', '_')}"
+        )
         state = PedestrianWorkflowState(
             scenario_id=journey.scenario_id,
             preference=journey.preference,
             active_snapshot_id=snapshot.id,
+            active_snapshot_retrieved_at=snapshot.retrieved_at,
             # A recommendation is a pending context, never an implicit route
             # application.  Only a later policy/application boundary may set a
             # different active reference for a subsequent re-evaluation.
@@ -223,6 +320,7 @@ class PedestrianService:
             previous_snapshot_id=previous.active_snapshot_id if previous else None,
             active_comparisons=optimization.comparisons,
             previous_comparisons=previous.active_comparisons if previous else (),
+            applied_decision_ids=previous.applied_decision_ids if previous else (),
         )
         events = (
             PedestrianOperationalEvent(

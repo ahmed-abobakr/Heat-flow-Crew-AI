@@ -8,6 +8,7 @@ from zoneinfo import ZoneInfo
 
 from src.domain.enums import DataFreshness
 from src.domain.models import DeliveryScenario
+from src.services.decision_executor import AppliedDeliveryDecision, DecisionExecutor
 from src.services.delivery_service import (
     ComparisonDataStatus,
     DeliveryService,
@@ -27,6 +28,7 @@ class DeliveryTabSession:
     workflow_session: DeliveryWorkflowSession
     state: DeliveryWorkflowState | None = None
     result: DeliveryWorkflowResult | None = None
+    decision: AppliedDeliveryDecision | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -45,10 +47,17 @@ class DeliveryFleetView:
 class DeliveryFleetController:
     """Small UI adapter that delegates every workflow command to HF-08."""
 
-    def __init__(self, service: DeliveryService, scenario: DeliveryScenario, timezone: str) -> None:
+    def __init__(
+        self,
+        service: DeliveryService,
+        scenario: DeliveryScenario,
+        timezone: str,
+        executor: DecisionExecutor | None = None,
+    ) -> None:
         self._service = service
         self._scenario = scenario
         self._timezone = timezone
+        self._executor = executor
 
     def new_session(self) -> DeliveryTabSession:
         return DeliveryTabSession(workflow_session=self._service.new_session())
@@ -56,7 +65,7 @@ class DeliveryFleetController:
     async def run_demo(self, session: DeliveryTabSession | None) -> DeliveryTabSession:
         current = session or self.new_session()
         result = await self._service.run_initial_from_providers(current.workflow_session)
-        return DeliveryTabSession(current.workflow_session, result.state, result)
+        return self._after_workflow(current, result)
 
     async def simulate_thermal_change(self, session: DeliveryTabSession) -> DeliveryTabSession:
         if session.state is None:
@@ -66,14 +75,31 @@ class DeliveryFleetController:
             fallback_snapshot_id="delivery_thermal_changed",
             session=session.workflow_session,
         )
-        return DeliveryTabSession(session.workflow_session, result.state, result)
+        return self._after_workflow(session, result)
 
-    def view(self, result: DeliveryWorkflowResult) -> DeliveryFleetView:
-        return delivery_fleet_view(result, self._scenario, self._timezone)
+    def _after_workflow(
+        self, current: DeliveryTabSession, result: DeliveryWorkflowResult
+    ) -> DeliveryTabSession:
+        if self._executor is None or result.decision_context is None:
+            return DeliveryTabSession(
+                current.workflow_session, result.state, result, current.decision
+            )
+        decision = self._executor.decide_delivery(result.state, result.decision_context)
+        return DeliveryTabSession(
+            current.workflow_session, decision.state, result, decision
+        )
+
+    def view(
+        self, result: DeliveryWorkflowResult, decision: AppliedDeliveryDecision | None = None
+    ) -> DeliveryFleetView:
+        return delivery_fleet_view(result, self._scenario, self._timezone, decision)
 
 
 def delivery_fleet_view(
-    result: DeliveryWorkflowResult, scenario: DeliveryScenario, timezone: str
+    result: DeliveryWorkflowResult,
+    scenario: DeliveryScenario,
+    timezone: str,
+    decision: AppliedDeliveryDecision | None = None,
 ) -> DeliveryFleetView:
     """Map HF-08 output to display values without changing any business result."""
     state = result.state
@@ -104,10 +130,10 @@ def delivery_fleet_view(
     return DeliveryFleetView(
         summary_markdown=summary,
         provenance_markdown=_provenance(result, timezone),
-        decision_markdown=_decision(result),
+        decision_markdown=_decision(result, decision),
         kpi_rows=_kpi_rows(result, plan_ids),
         route_markdown=_route_sequence(displayed_scenario, state.active_plan_id),
-        timeline_markdown=_timeline(result, timezone),
+        timeline_markdown=_timeline(result, decision, timezone),
         candidate_rows=_candidate_rows(result),
     )
 
@@ -151,7 +177,9 @@ def _provenance(result: DeliveryWorkflowResult, timezone: str) -> str:
     return "\n".join(lines)
 
 
-def _decision(result: DeliveryWorkflowResult) -> str:
+def _decision(
+    result: DeliveryWorkflowResult, decision: AppliedDeliveryDecision | None = None
+) -> str:
     if result.replan_status is ReplanStatus.NO_REPLAN_REQUIRED:
         carried = (
             " Candidate comparison metrics are carried forward from their last-scored snapshot."
@@ -164,6 +192,8 @@ def _decision(result: DeliveryWorkflowResult) -> str:
             "### Outcome\n"
             "Insufficient thermal data to calculate modeled exposure for this route."
         )
+    if decision is not None:
+        return _decision_outcome(decision)
     if result.decision_context is None:
         return "### Outcome\nNo delivery decision context is available."
     recommendation = result.decision_context.recommended_plan_id
@@ -180,6 +210,38 @@ def _decision(result: DeliveryWorkflowResult) -> str:
     return (
         f"### Outcome\n{heading} Optimizer recommendation: `{recommendation}` "
         "(pending validation; not selected or applied)."
+    )
+
+
+def _decision_outcome(decision: AppliedDeliveryDecision) -> str:
+    policy_result = decision.decision.policy_result
+    source = decision.decision.source.value
+    reason_codes = tuple(code.value for code in policy_result.reason_codes)
+    if not policy_result.accepted:
+        code_list = ", ".join(reason_codes) if reason_codes else "no reason code"
+        return (
+            "### Outcome\n"
+            f"**Rejected by policy** (`{source}`): no route was changed."
+            f"\nReason(s): `{code_list}`."
+        )
+    action = policy_result.decision.action.value
+    if not decision.applied:
+        return (
+            "### Outcome\n"
+            f"**Accepted `{action}`** but not applied: the decision context is no longer current "
+            f"(`{source}`)."
+        )
+    selected = policy_result.decision.selected_option_id
+    if action in {"REPLAN_DELIVERIES"} and selected:
+        return (
+            "### Outcome\n"
+            f"**Applied `{action}`** (`{source}`): active delivery plan set to "
+            f"`{selected}`."
+        )
+    return (
+        "### Outcome\n"
+        f"**Applied `{action}`** (`{source}`): the current delivery plan was kept "
+        "(no material improvement)."
     )
 
 
@@ -201,13 +263,26 @@ def _route_sequence(scenario: DeliveryScenario, active_plan_id: str) -> str:
     return "\n".join(lines)
 
 
-def _timeline(result: DeliveryWorkflowResult, timezone: str) -> str:
+def _timeline(
+    result: DeliveryWorkflowResult,
+    decision: AppliedDeliveryDecision | None,
+    timezone: str,
+) -> str:
     lines = ["### Activity timeline"]
     lines.extend(
         f"- {_timestamp(event.timestamp, timezone)} — **{event.stage} / {event.status}:** "
         f"{event.summary} (`{event.snapshot_id}`)"
         for event in result.events
     )
+    if decision is not None:
+        lines.extend(
+            f"- — **{event.stage} / {event.status}:** {event.summary}"
+            for event in decision.decision.events
+        )
+        lines.extend(
+            f"- — **{event.stage} / {event.status}:** {event.summary}"
+            for event in decision.events
+        )
     return "\n".join(lines)
 
 

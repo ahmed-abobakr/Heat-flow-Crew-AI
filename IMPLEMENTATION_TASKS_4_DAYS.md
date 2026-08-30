@@ -524,6 +524,8 @@ Run the Delivery story from the brief: baseline → thermal conditions → const
 
 **Deliverables:** `src/agents/tools/` typed tool adapters; `src/agents/` three-role crew adapter and `fallback.py`; `src/policies/action_policy.py` with `ActionPolicyValidator` and `PolicyResult`; agent/policy/fallback/tool unit tests; dependency-boundary structural tests; and a short manual note on invoking the decision pipeline with and without the LLM enabled.
 
+**Implementation note (applied during HF-13):** `DecisionPipeline` default decision IDs are unique per call (`decision_auto_{n}`) rather than a constant — a constant ID made every later decision a silent duplicate no-op, blocking HF-13 replan flows. The default `CandidateSummaryTool.run_pedestrian` was also updated by HF-10 to emit a `candidate_context_id` conformant to the `StableId` pattern (`^[a-z0-9_]+$`) so the policy can freshness-check it; UI/executor tests cover these.
+
 ## HF-13 — Connect agent decisions to both replan flows
 
 **Priority:** P0  

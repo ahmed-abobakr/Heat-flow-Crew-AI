@@ -2,13 +2,16 @@
 
 from pathlib import Path
 
+from src.agents.crew import DecisionPipeline
 from src.config import configure_logging, get_settings
 from src.domain.scenario_repository import ScenarioRepository
 from src.engines.delivery_constraints import DeliveryConstraintValidator
 from src.engines.delivery_optimizer import DeliveryOptimizer
 from src.engines.pedestrian_optimizer import PedestrianOptimizer
 from src.engines.route_exposure import RouteExposureEngine
+from src.policies.action_policy import ActionPolicyValidator
 from src.providers.factory import build_providers
+from src.services.decision_executor import DecisionExecutor
 from src.services.delivery_baseline_service import DeliveryBaselineService
 from src.services.delivery_optimization_service import DeliveryOptimizationService
 from src.services.delivery_service import DeliveryService
@@ -45,15 +48,25 @@ def create_app():
         providers.thermal,
         providers.routing,
     )
+    pipeline = DecisionPipeline(ActionPolicyValidator())
+    executor = DecisionExecutor(
+        pipeline,
+        delivery_service=delivery_service,
+        pedestrian_service=pedestrian_service,
+    )
     return build_app(
         settings,
         DeliveryFleetController(
-            delivery_service, repository.load_delivery_scenario(), settings.timezone
+            delivery_service,
+            repository.load_delivery_scenario(),
+            settings.timezone,
+            executor,
         ),
         CoolRouteController(
             pedestrian_service,
             repository.load_pedestrian_journey(),
             settings.timezone,
+            executor,
         ),
     )
 

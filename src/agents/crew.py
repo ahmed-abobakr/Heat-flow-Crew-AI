@@ -94,7 +94,14 @@ class DecisionPipeline:
         self._validator = validator
         self._fallback = fallback or DeterministicFallback()
         self._decision_producer = decision_producer
-        self._decision_id_factory = decision_id_factory or (lambda: "decision_auto")
+        self._auto_decision_counter = 0
+        self._decision_id_factory = decision_id_factory or self._next_auto_decision_id
+
+    def _next_auto_decision_id(self) -> StableId:
+        # Unique-per-call so each decision is independently applicable and a
+        # later application is not silently treated as a duplicate (HF-13).
+        self._auto_decision_counter += 1
+        return f"decision_auto_{self._auto_decision_counter}"
 
     def decide(
         self,

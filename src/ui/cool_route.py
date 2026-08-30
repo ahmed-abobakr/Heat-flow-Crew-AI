@@ -8,8 +8,8 @@ from zoneinfo import ZoneInfo
 
 from src.domain.enums import DataFreshness, JourneyPreference
 from src.domain.models import Coordinate, PedestrianJourney
+from src.services.decision_executor import AppliedPedestrianDecision, DecisionExecutor
 from src.services.pedestrian_service import (
-    PedestrianOperationalEvent,
     PedestrianProviderStatus,
     PedestrianService,
     PedestrianWorkflowResult,
@@ -26,6 +26,7 @@ class CoolRouteTabSession:
     workflow_session: PedestrianWorkflowSession
     state: PedestrianWorkflowState | None = None
     result: PedestrianWorkflowResult | None = None
+    decision: AppliedPedestrianDecision | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -43,11 +44,16 @@ class CoolRouteController:
     """Session adapter that delegates commands exclusively to HF-10."""
 
     def __init__(
-        self, service: PedestrianService, journey: PedestrianJourney, timezone: str
+        self,
+        service: PedestrianService,
+        journey: PedestrianJourney,
+        timezone: str,
+        executor: DecisionExecutor | None = None,
     ) -> None:
         self._service = service
         self._journey = journey
         self._timezone = timezone
+        self._executor = executor
 
     @property
     def journey(self) -> PedestrianJourney:
@@ -63,7 +69,7 @@ class CoolRouteController:
         result = await self._service.run_initial_from_providers(
             preference, current.workflow_session
         )
-        return CoolRouteTabSession(current.workflow_session, result.state, result)
+        return self._after_workflow(current, result)
 
     async def simulate_hotspot_change(self, session: CoolRouteTabSession) -> CoolRouteTabSession:
         if session.state is None:
@@ -73,21 +79,39 @@ class CoolRouteController:
             session.workflow_session,
             fallback_snapshot_id="pedestrian_thermal_changed",
         )
-        return CoolRouteTabSession(session.workflow_session, result.state, result)
+        return self._after_workflow(session, result)
 
-    def view(self, result: PedestrianWorkflowResult) -> CoolRouteView:
-        return cool_route_view(result, self._timezone)
+    def _after_workflow(
+        self, current: CoolRouteTabSession, result: PedestrianWorkflowResult
+    ) -> CoolRouteTabSession:
+        if self._executor is None:
+            return CoolRouteTabSession(
+                current.workflow_session, result.state, result, current.decision
+            )
+        decision = self._executor.decide_pedestrian(result.state, result.optimization)
+        return CoolRouteTabSession(
+            current.workflow_session, decision.state, result, decision
+        )
+
+    def view(
+        self, result: PedestrianWorkflowResult, decision: AppliedPedestrianDecision | None = None
+    ) -> CoolRouteView:
+        return cool_route_view(result, self._timezone, decision)
 
 
-def cool_route_view(result: PedestrianWorkflowResult, timezone: str) -> CoolRouteView:
+def cool_route_view(
+    result: PedestrianWorkflowResult,
+    timezone: str,
+    decision: AppliedPedestrianDecision | None = None,
+) -> CoolRouteView:
     """Format supplied HF-10 data only; no route/metric calculation occurs here."""
     return CoolRouteView(
         summary_markdown=_summary(result),
         provenance_markdown=_provenance(result, timezone),
-        decision_markdown=_decision(result),
+        decision_markdown=_decision(result, decision),
         kpi_rows=_kpi_rows(result),
-        route_markdown=_route_view(result),
-        timeline_markdown=_timeline(result.events, timezone),
+        route_markdown=_route_view(result, decision),
+        timeline_markdown=_timeline(result, decision, timezone),
         candidate_rows=_candidate_rows(result),
     )
 
@@ -140,7 +164,11 @@ def _provenance(result: PedestrianWorkflowResult, timezone: str) -> str:
     return "\n".join(lines)
 
 
-def _decision(result: PedestrianWorkflowResult) -> str:
+def _decision(
+    result: PedestrianWorkflowResult, decision: AppliedPedestrianDecision | None = None
+) -> str:
+    if decision is not None:
+        return _decision_outcome(decision)
     recommendation = result.optimization.recommended_route_id
     if recommendation is None:
         return "### Outcome\nNo eligible route recommendation is available."
@@ -155,6 +183,38 @@ def _decision(result: PedestrianWorkflowResult) -> str:
         "Optimizer recommendation: "
         f"`{recommendation}` (pending validation — not selected or applied)."
         + before_after
+    )
+
+
+def _decision_outcome(decision: AppliedPedestrianDecision) -> str:
+    policy_result = decision.decision.policy_result
+    source = decision.decision.source.value
+    reason_codes = tuple(code.value for code in policy_result.reason_codes)
+    if not policy_result.accepted:
+        code_list = ", ".join(reason_codes) if reason_codes else "no reason code"
+        return (
+            "### Outcome\n"
+            f"**Rejected by policy** (`{source}`): no route was changed."
+            f"\nReason(s): `{code_list}`."
+        )
+    action = policy_result.decision.action.value
+    if not decision.applied:
+        return (
+            "### Outcome\n"
+            f"**Accepted `{action}`** but not applied: the decision context is no longer current "
+            f"(`{source}`)."
+        )
+    selected = policy_result.decision.selected_option_id
+    if action in {"REPLAN_PEDESTRIAN_ROUTE", "SELECT_ALTERNATIVE_ROUTE"} and selected:
+        return (
+            "### Outcome\n"
+            f"**Applied `{action}`** (`{source}`): active pedestrian route set to "
+            f"`{selected}`."
+        )
+    return (
+        "### Outcome\n"
+        f"**Applied `{action}`** (`{source}`): the current pedestrian route was kept "
+        "(no material improvement)."
     )
 
 
@@ -230,9 +290,16 @@ def _candidate_rows(result: PedestrianWorkflowResult) -> list[list[str]]:
     return rows
 
 
-def _route_view(result: PedestrianWorkflowResult) -> str:
+def _route_view(
+    result: PedestrianWorkflowResult, decision: AppliedPedestrianDecision | None = None
+) -> str:
+    applied_id = None
+    if decision is not None and decision.applied:
+        applied_id = decision.decision.policy_result.decision.selected_option_id
     preferred_id = (
-        result.optimization.recommended_route_id or result.optimization.fastest_route_id
+        applied_id
+        or result.optimization.recommended_route_id
+        or result.optimization.fastest_route_id
     )
     route = next(
         (route for route in result.journey.candidate_routes if route.id == preferred_id),
@@ -240,7 +307,12 @@ def _route_view(result: PedestrianWorkflowResult) -> str:
     )
     if route is None:
         return "### Route view\nMap unavailable; metrics remain available."
-    lines = ["### Route view", f"**Displayed route:** `{route.id}`", "**Route-segment fallback:**"]
+    lines = [
+        "### Route view",
+        f"**Displayed route:** `{route.id}`"
+        + (" (applied)" if applied_id == route.id else " (recommended/pending)"),
+        "**Route-segment fallback:**",
+    ]
     lines.extend(
         f"- `{segment.id}`: {_coordinate(segment.start)} → {_coordinate(segment.end)} "
         f"({segment.distance_km:.2f} km, {segment.duration_minutes:.0f} min)"
@@ -249,13 +321,27 @@ def _route_view(result: PedestrianWorkflowResult) -> str:
     return "\n".join(lines)
 
 
-def _timeline(events: tuple[PedestrianOperationalEvent, ...], timezone: str) -> str:
+def _timeline(
+    result: PedestrianWorkflowResult,
+    decision: AppliedPedestrianDecision | None,
+    timezone: str,
+) -> str:
+    events = result.events
     lines = ["### Activity timeline"]
     lines.extend(
         f"- {_timestamp(event.timestamp, timezone)} — **{event.stage} / {event.status}:** "
         f"{event.summary} (`{event.snapshot_id}`)"
         for event in events
     )
+    if decision is not None:
+        lines.extend(
+            f"- — **{event.stage} / {event.status}:** {event.summary}"
+            for event in decision.decision.events
+        )
+        lines.extend(
+            f"- — **{event.stage} / {event.status}:** {event.summary}"
+            for event in decision.events
+        )
     return "\n".join(lines)
 
 

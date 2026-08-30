@@ -156,7 +156,7 @@ def _build_delivery_tab(controller: DeliveryFleetController | None) -> None:
 
 def _outputs(session: DeliveryTabSession, controller: DeliveryFleetController, message: str):
     assert session.result is not None
-    view = controller.view(session.result)
+    view = controller.view(session.result, session.decision)
     return (
         session,
         view.summary_markdown,
@@ -324,7 +324,7 @@ def _cool_route_outputs(
     session: CoolRouteTabSession, controller: CoolRouteController, message: str
 ):
     assert session.result is not None
-    view = controller.view(session.result)
+    view = controller.view(session.result, session.decision)
     return (
         session,
         view.summary_markdown,
