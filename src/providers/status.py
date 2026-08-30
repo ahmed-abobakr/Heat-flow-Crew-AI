@@ -9,6 +9,7 @@ from typing import Generic, TypeVar
 
 class ProviderOutcome(StrEnum):
     LIVE = "live"
+    CACHED = "cached"
     FALLBACK_CACHED = "fallback_cached"
     FALLBACK_SIMULATED = "fallback_simulated"
     DEMO = "demo"

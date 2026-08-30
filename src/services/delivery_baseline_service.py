@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
-from src.domain.models import DeliveryScenario
+from src.domain.models import DeliveryScenario, ThermalSnapshot
 from src.domain.scenario_repository import ScenarioRepository
 from src.engines.delivery_constraints import DeliveryConstraintValidator, DeliveryValidationSet
 from src.engines.models import RouteExposureResult
@@ -29,6 +29,10 @@ class DeliveryBaselineService:
     def load_scenario(self) -> DeliveryScenario:
         """Load the approved scenario for orchestration outside the pure validator."""
         return self._repository.load_delivery_scenario()
+
+    def load_thermal_snapshot(self, snapshot_id: str) -> ThermalSnapshot:
+        """Load a validated deterministic thermal fallback for the delivery scenario."""
+        return self._repository.load_thermal_snapshot(snapshot_id)
 
     def validate_scenario(
         self,

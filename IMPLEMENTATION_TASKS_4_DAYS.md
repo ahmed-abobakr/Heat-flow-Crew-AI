@@ -312,26 +312,49 @@ TL demonstrates a startable app, validates all demo data, and runs the determini
 
 **Priority:** P0  
 **Owner:** TL/BE  
-**Estimate:** 3 hours  
+**Estimate:** 4 hours<br>
 **Depends on:** HF-04, HF-06, HF-07
 
-**Description:** Assemble the delivery flow without coupling it to Gradio or CrewAI.
+**Description:** Implement the deterministic Delivery application-service boundary: load the approved scenario, coordinate provider/engine/optimizer calls, own session-local workflow state, and decide whether a new thermal snapshot merits reevaluation. This task prepares an immutable decision context for HF-12; it does not let Gradio, CrewAI, or this service authorize or apply a plan change.
 
-**Specification:**
+**Scope and boundaries:**
 
-- Orchestrate scenario load → thermal retrieval → baseline scoring → alternatives → validation → decision request → selected plan.
-- Capture immutable input snapshots and an event log with timestamps/statuses.
-- Implement `material thermal change` comparison using explicit thresholds; only request replanning when crossed.
-- Cache provider data and candidate calculations within a scenario.
-- Ensure applying a plan updates in-memory/session state only.
+- Support only the approved `delivery_cairo_morning` fixture, its stored candidate plans, and its declared initial, changed, and minor-change snapshots. Preserve the fixed one-driver/five-stop MVP scope; no database, multi-driver workflow, GPS, background worker, live route search, or UI work.
+- Depend on the `ThermalProvider`/`RoutingProvider` ports, repository, HF-05 route-exposure engine, HF-06 validation/baseline service, and HF-07 optimizer. The service may coordinate these components but must not duplicate thermal scoring, timing/constraint validation, normalization, ranking, or material-improvement logic.
+- Keep the service independent of Gradio and CrewAI. HF-08 must not construct an `AgentDecision`, call an LLM/crew, decide action prose, authorize a recommendation, or mutate the active plan from an unvalidated recommendation. HF-12 supplies the decision/policy boundary and HF-13 connects its accepted result to plan application.
+- Keep all active state in a caller-owned/session-local in-memory `DeliveryWorkflowState` (or equivalent). Do not write user/session data to fixture files, disk, or a database. State and returned results must be typed, immutable at the boundary, and carry `scenario_id`, active-plan ID, snapshot ID, candidate-set/context ID, and configuration version.
+
+**Implementation specification:**
+
+1. Provide explicit application-service commands such as `run_initial(scenario_id)` and `evaluate_thermal_change(state, snapshot_id)` (exact names may follow project conventions). Validate the scenario/snapshot relationship through the repository before provider or engine work. Reject unknown scenario IDs, snapshots outside the scenario, mismatched active plans, and configuration/snapshot context inconsistencies with safe machine-readable service errors.
+2. For the initial run, load the approved scenario and retrieve its requested thermal snapshot through the configured thermal-provider boundary. Obtain stored scenario route geometry through the routing boundary when required; provider failures must use the HF-04 deterministic fallback and preserve provider status plus source, freshness, observation time, retrieval time, fallback reason, and snapshot ID. Never relabel cached/simulated data as live.
+3. Score every admitted delivery plan against one coherent snapshot with HF-05, then pass the complete exposure results to HF-06 and HF-07. Retain all comparisons, including ineligible candidates and their stable validation reason codes, for later presentation/audit; only the already-eligible comparisons form the downstream decision context. Do not silently substitute missing exposure with zero or promote a partial result.
+4. Return a typed immutable `DeliveryWorkflowResult`/decision-context handoff containing, at minimum: scenario ID; baseline, reference/current, and optimizer-recommended plan IDs; `keep_current`; complete comparison set; input snapshot ID and provenance; configuration version; candidate/context ID; provider/fallback statuses; and ordered safe operational events. The context must be sufficient for HF-12 to make a schema-validated decision without re-running calculations.
+5. Define a deterministic material-thermal-change detector owned by the application/domain boundary. Compare the previous and new snapshots at route-relevant segment midpoint matches across the bounded delivery candidate set (including the current plan), using the HF-05 normalized relative-risk values and `thermal_risk.thermal_change_threshold` from versioned settings (currently `0.15`). This ensures a heat change that makes a current alternative operationally relevant is not missed. Specify deterministic ordering/aggregation (for example, maximum absolute matched-segment delta with affected plan/segment IDs); unmatched/insufficient conditions produce an explicit non-replan/error status, never an assumed cool/no-change result.
+6. When the detector is below threshold, return the existing active plan and a typed `NO_REPLAN_REQUIRED`/no-action-needed result without rescoring candidates, invoking a future decision adapter, or applying a change. Record an event identifying the old/new snapshot IDs, configured threshold, measured change, and affected segment count, but no hidden reasoning.
+7. When the threshold is met or exceeded, create a new snapshot-scoped workflow context and re-run the deterministic scoring, validation, and optimization sequence against the new snapshot. The result is a **pending decision context**, not an authorized `REPLAN_DELIVERIES` action. Preserve the prior snapshot, active plan, and prior comparisons for before/after display, but mark old candidate contexts stale and non-actionable.
+8. Use a bounded in-memory cache only within the session/scenario lifecycle. Keys must include provider/scenario or route inputs, relevant time bucket where applicable, snapshot ID, and configuration version. Cache candidate calculations only for the exact snapshot/configuration context; simulated changes create a new key. Cache hits retain original observation timestamps and truthful freshness labels; cache failure must fall through to a fresh provider attempt/fallback.
+9. Emit ordered, high-level `OperationalEvent` values with correlation ID, timestamp, scenario ID, snapshot ID, stage, status, and safe summary for scenario validation, provider/fallback result, scoring, validation/candidate count, material-change result, cache status, pending decision context, and later state application. Do not include secrets, headers, raw provider payloads, prompts, LLM output, or chain-of-thought.
+10. Define the HF-08-to-HF-12/HF-13 handoff: HF-12 consumes the immutable context and returns a policy result; HF-13 alone may apply an accepted current-context result to `DeliveryWorkflowState`. Application must reject stale snapshot/context IDs, unknown candidate IDs, rejected policy results, and duplicate accepted decision IDs; a valid duplicate application is idempotent and adds no duplicate events or metric changes.
 
 **Acceptance criteria:**
 
-- The service returns initial results and a changed-snapshot replan result reproducibly.
-- A minor thermal change does not create a replan request.
-- Events state what changed, the number of alternatives and the resulting action without revealing model reasoning.
+- With demo providers only, the service reproduces the approved `delivery_initial` context for `delivery_thermal_initial`, including a complete, snapshot-consistent comparison set whose optimizer recommendation is `delivery_plan_cooler`; it returns a pending context rather than an unvalidated applied action.
+- Given `delivery_plan_cooler` as active, `delivery_thermal_changed` meets the configured material thermal-change rule, creates a new context for `delivery_thermal_changed`, and yields the deterministic HF-07 recommendation `delivery_plan_replanned` with all provenance/configuration fields preserved.
+- Given `delivery_plan_replanned` as active, `delivery_thermal_minor_change` remains below the configured `0.15` threshold, returns `NO_REPLAN_REQUIRED`, preserves the active plan, and does not rescore candidates or request an agent decision.
+- A missing/invalid relevant thermal match is explicit and cannot be reported as below-threshold or trigger a selection using incomplete exposure. Old snapshot/candidate contexts cannot be applied after a newer snapshot is active.
+- Thermal/routing provider failure still returns the validated deterministic fixture flow with accurate `CACHED`/`SIMULATED` thermal and `Demo route geometry` status as applicable. No service result falsely claims live data.
+- Repeating identical command/state/configuration inputs produces equivalent ordered results and events. Cache keys prevent cross-snapshot/configuration reuse; duplicate accepted decision application is a no-op once HF-13 wires the executor.
+- Events disclose what changed, provider/fallback state, candidate/eligible count, pending/no-replan outcome, and safe IDs/metrics only. No event or result exposes secrets, raw payloads, prompts, or model reasoning.
+- The service imports neither Gradio nor CrewAI and does not call the LLM; all tests run without credentials, live APIs, network access, or a browser.
 
-**Deliverables:** `DeliveryService`, replan detector, state/event model, integration test.
+**Tests:**
+
+- Add offline integration tests for initial planning, material-change reevaluation, and minor-change no-replan using the three approved delivery snapshots and expected IDs from `docs/mvp-contract.md`.
+- Unit-test threshold boundaries just below, equal to, and above the configured thermal-change threshold; deterministic affected-segment ordering; unknown/mismatched snapshots; incomplete matches; stale context rejection; cache-key isolation; and idempotent application semantics.
+- Mock provider success, timeout/error, and fallback paths. Assert truthful provenance/freshness, bounded event content, and that no test invokes CrewAI, a live provider, or Gradio.
+
+**Deliverables:** `DeliveryService` orchestration commands, immutable workflow state/result and decision-context DTOs, deterministic material-change detector, session-scoped cache/event recorder, HF-08-to-HF-12/HF-13 handoff contract, and offline unit/integration tests.
 
 ## HF-09 — Implement Delivery Fleet tab and KPI comparison
 

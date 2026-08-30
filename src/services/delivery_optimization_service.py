@@ -36,6 +36,29 @@ class DeliveryOptimizationService:
         validation = self._baseline_service.validate(exposures_by_plan_id)
         return validation, self._optimizer.optimize(validation, active_plan_id)
 
+    def optimize_scenario(
+        self,
+        scenario: DeliveryScenario,
+        exposures_by_plan_id: Mapping[str, RouteExposureResult],
+        active_plan_id: str | None = None,
+    ) -> tuple[DeliveryValidationSet, DeliveryOptimizationResult]:
+        """Validate provider-routed fixture geometry before deterministic ranking."""
+        validation = self._baseline_service.validate_scenario(scenario, exposures_by_plan_id)
+        return validation, self._optimizer.optimize(validation, active_plan_id)
+
+    def load_scenario(self) -> DeliveryScenario:
+        """Expose the validated fixture to the application-service orchestration layer."""
+        return self._baseline_service.load_scenario()
+
+    def load_thermal_snapshot(self, snapshot_id: str) -> ThermalSnapshot:
+        """Expose fixture snapshots for deterministic application-service fallback."""
+        return self._baseline_service.load_thermal_snapshot(snapshot_id)
+
+    @property
+    def configuration_version(self) -> str:
+        """Return the version carried by every optimizer result."""
+        return self._optimizer.configuration_version
+
     def generate_and_optimize(
         self,
         snapshot: ThermalSnapshot,

@@ -139,6 +139,11 @@ class DeliveryOptimizer:
         self._weights = self._validated_weights(settings.cost_weights)
         self._generator = DeliveryCandidateGenerator()
 
+    @property
+    def configuration_version(self) -> str:
+        """Version carried through every comparison result."""
+        return self._configuration_version
+
     def optimize(
         self,
         validation_set: DeliveryValidationSet,
