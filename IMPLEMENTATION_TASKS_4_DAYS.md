@@ -254,7 +254,7 @@ TL demonstrates a startable app, validates all demo data, and runs the determini
 
 **Priority:** P0  
 **Owner:** BE  
-**Estimate:** 5 hours  
+**Estimate:** 5 hours
 **Depends on:** HF-06
 
 **Description:** Deterministically compare the small, validated delivery-plan set from HF-06 and recommend a replacement only when an eligible alternative materially improves the configured objective. This is an optimizer/ranking boundary, not an agent decision, policy authorization, route provider, or state-update workflow.
@@ -410,26 +410,42 @@ Run the Delivery story from the brief: baseline → thermal conditions → const
 
 **Priority:** P0  
 **Owner:** BE  
-**Estimate:** 4 hours  
+**Estimate:** 5 hours
 **Depends on:** HF-04, HF-05
 
-**Description:** Reuse the same exposure engine to rank walking alternatives with fixed, deterministic preference profiles.
+**Description:** Deliver a deterministic, traceable pedestrian comparison boundary for the approved `pedestrian_cairo_walk` scenario. It retrieves or falls back to bounded route geometry and thermal data, scores every admitted route through HF-05, applies a fixed preference profile and reasonable-detour rule, and returns an immutable **recommendation context**. It does not call CrewAI, authorize an action, mutate a selected route, or implement the Gradio tab (HF-11).
 
-**Specification:**
+**Implementation specification:**
 
-- Accept origin, destination and one of `Balanced`, `Cooler`, or `Faster`.
-- Obtain/generate at least three candidate routes from the routing provider and calculate time, distance, total exposure and high-heat minutes for each.
-- Use predefined configuration weights for each preference; do not let an LLM alter them.
-- Apply a reasonable-detour rule and expose the chosen route plus comparison deltas against fastest and coolest options.
-- Support re-evaluation when the thermal snapshot changes.
+1. Define immutable pedestrian DTOs at the optimizer/service boundary, for example `PedestrianRouteComparison`, `PedestrianOptimizationResult`, `PedestrianWorkflowState`, and `PedestrianWorkflowResult`. Every comparison must retain route ID; eligibility; ordered exclusion/reason codes; raw distance, walking time, complete modeled thermal exposure, and high-heat minutes; normalized terms; weighted cost when eligible; deterministic rank when eligible; deltas against fastest, coolest, and active/reference routes; `input_snapshot_id`; thermal provenance; configuration version; and candidate/context ID. Invalid or incompletely scored routes remain visible with `cost=None` and `rank=None`; unavailable values are never replaced with zero.
+2. Support only the validated `pedestrian_cairo_walk` fixture’s origin, destination, and three stored alternatives in this MVP. Accept a typed `JourneyPreference` of `BALANCED`, `COOLER`, or `FASTER`; reject unknown preference values, invalid/mismatched scenario IDs, invalid coordinates, wrong route mode, duplicate route IDs, fewer than three admitted alternatives, or a route that does not connect the requested origin/destination. Do not add free-form addresses/geocoding, arbitrary waypoints, route search beyond the bounded provider request, GPS tracking, medical advice, or database persistence.
+3. Retrieve up to the approved three pedestrian alternatives through `RoutingProvider.get_routes(origin, destination, RouteMode.PEDESTRIAN, 3)`. Validate returned mode, stable IDs, segment continuity, route totals, endpoint match, and unique candidates before admission. On provider exception, timeout, malformed/insufficient output, or validation failure, use the matching predefined pedestrian fixture routes and retain a safe `Demo route geometry` provider/fallback status. Provider geometry must never carry a thermal score or directly determine the recommendation.
+4. Retrieve one coherent thermal snapshot through `ThermalProvider` for every admitted route segment midpoint/time interval, normalize it to `pedestrian_cairo_walk`, and preserve source, freshness, observation time, retrieval time, snapshot ID, provider outcome, and safe fallback reason. On provider failure or invalid payload, use only the approved initial/changed pedestrian fixture snapshot through the deterministic fallback path. Cached results must retain original observation timestamps and be labelled `CACHED` when served; simulated/fallback results must never be labelled live.
+5. Score every admitted route with the existing HF-05 `RouteExposureEngine` against exactly the same snapshot. A missing or unmatchable segment produces the engine’s explicit incomplete/insufficient status; do not infer cool conditions, calculate partial exposure as a complete value, or let an incomplete route participate in selection. Retain diagnostics and route/snapshot provenance for presentation and audit.
+6. Make the reasonable-detour distance rule a hard eligibility constraint before normalization. Identify the fastest route by `(total_duration_minutes, route_id)` among complete candidates. A candidate is ineligible when its distance exceeds the fastest route by more than `Settings.pedestrian.max_detour_percent`; use stable, machine-readable reason codes and retain the candidate for explanation. The fastest route itself is eligible when completely scored. Do not add delivery time-window, priority, or driver constraints to this mode.
+7. Read weights only from the versioned `Settings.pedestrian.profiles` entry keyed by the requested preference: `walking_time`, `thermal_exposure`, and `distance`. Validate that the profile exists, has exactly the supported terms, all weights are non-negative, and their sum is positive. The user and any future LLM may select only the named preference; they cannot submit, alter, or infer arbitrary weights. `COOLER` must give thermal exposure more influence than `FASTER`; `FASTER` must give walking time more influence than `COOLER` under the committed configuration.
+8. Normalize walking time, complete thermal exposure, and distance independently across the eligible, completely scored candidate set using min-max scaling. Equal values for a term normalize to `0.0`. Compute `cost = walking_time_weight × normalized_walking_time + thermal_exposure_weight × normalized_thermal_exposure + distance_weight × normalized_distance`; never sum raw values with incompatible units. Rank eligible routes deterministically by `(weighted_cost, route_id)` ascending. Select the top eligible route only as `recommended_route_id`; do not create an `ActionType`, claim approval, or overwrite `PedestrianJourney.selected_route_id`.
+9. Return clear comparison references: fastest route by duration, coolest eligible route by `(thermal_exposure, route_id)`, active/reference route if supplied and eligible, and optimizer recommendation. Calculate raw metric deltas against fastest, coolest, and reference routes without recomputation in the UI. If no route is eligible, return a typed no-recommendation result with ordered reasons. If the top non-reference route does not meet `Settings.pedestrian.material_improvement_percent`, return the valid reference/current route as the deterministic keep-current recommendation context; HF-12/HF-13 own any later action/authorization.
+10. Provide initial and changed-snapshot commands using caller-owned/session-local state only. A changed hotspot/snapshot creates a new snapshot-scoped candidate context and repeats provider retrieval/fallback, scoring, constraint validation, and deterministic optimization. Preserve the previous comparison set and snapshot in state/result for HF-11 before/after presentation, mark it non-actionable, and never apply the new recommendation. Do not implement Delivery’s material-change/no-replan shortcut unless a separate pedestrian requirement adds it.
+11. Use a bounded session-scoped cache for provider results and exposure calculations. Provider keys include provider identity, scenario/journey ID, origin/destination, mode, requested alternative count, relevant time bucket, snapshot selector, and configuration version. Exposure keys include route ID/geometry identity, snapshot ID, and configuration version. Cache failure falls through to a new provider attempt/fallback; identical requests must not share data across browser sessions or incompatible preference/configuration/snapshot contexts.
+12. Emit ordered safe `OperationalEvent` values for input/scenario validation, routing and thermal provider/fallback outcomes, cache status, route admission count, scoring completion/incomplete status, detour exclusion count, optimization/recommendation outcome, and changed-snapshot re-evaluation. Events contain only correlation ID, timestamp, scenario/journey ID, snapshot ID, stage, status, and concise safe summary—never credentials, raw payloads, prompts, LLM output, or hidden reasoning.
 
 **Acceptance criteria:**
 
-- `Cooler` makes thermal exposure more influential and `Faster` makes duration more influential in deterministic tests.
-- The selected route has a fully traceable score and metrics.
-- A changed hotspot can alter the preferred valid route.
+- Fixture-backed initial runs reproduce the approved deterministic outcomes: `balanced` recommends `walk_route_balanced`, `cooler` recommends `walk_route_coolest`, and `faster` recommends `walk_route_fastest` for `pedestrian_thermal_initial`.
+- With `pedestrian_thermal_changed`, re-evaluation creates a new snapshot-scoped context and the `balanced` recommendation becomes `walk_route_coolest`; previous/current comparison sets remain traceable and no route is silently applied.
+- Every eligible recommendation has complete HF-05 exposure, a valid pedestrian route, fixed-profile normalized cost, deterministic rank, and traceable raw metric deltas. Every detour-invalid, malformed, or incomplete candidate remains visible with a stable reason and is unselectable.
+- `COOLER` makes modeled thermal exposure more influential than `FASTER`, `FASTER` makes walking time more influential than `COOLER`, equal term values normalize to zero, and ties use stable route-ID ordering. Raw duration, distance, and exposure are never directly summed.
+- Routing/thermal success, cache hit, timeout/error, malformed payload, and fixture fallback paths yield truthful provider/freshness/provenance statuses. Repeating identical session inputs is deterministic; cache entries cannot cross sessions, snapshots, providers, or configuration versions.
+- The service/optimizer imports neither Gradio nor CrewAI, performs no policy authorization or route application, and all tests run offline without credentials, network access, or a browser.
 
-**Deliverables:** pedestrian optimizer/service API, preference configuration, unit tests.
+**Tests:**
+
+- Add unit tests for input/route admission validation, endpoint/mode/continuity failures, fewer-than-three provider alternatives, fixture fallback, provider provenance, and session/cache-key isolation.
+- Test exposure completeness, detour threshold boundaries, no eligible route, fixed preference-profile validation, min-max equal-value behavior, exact cost terms, deterministic ties, reference/improvement threshold behavior, and all raw deltas.
+- Add offline integration tests for all three initial preference outcomes and the changed-snapshot `balanced` outcome. Assert snapshot/configuration/context IDs, ordered events, previous/current comparison retention, no direct state application, and that no test invokes a live provider, CrewAI, Gradio, or policy layer.
+
+**Deliverables:** pedestrian comparison/optimization and workflow service APIs; immutable DTOs/state/results; preference and detour validation; provider/fallback/cache/event orchestration; offline unit/integration tests; and a documented HF-10-to-HF-11/HF-12 handoff contract.
 
 ## HF-11 — Implement CoolRoute tab and interaction flow
 
