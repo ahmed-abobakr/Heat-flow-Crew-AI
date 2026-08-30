@@ -808,6 +808,7 @@
         "thermal_risk",
         "delivery",
         "pedestrian",
+        "construction",
         "providers"
       ],
       "properties": {
@@ -951,6 +952,34 @@
               "additionalProperties": {
                 "$ref": "#/$defs/profile"
               }
+            }
+          }
+        },
+        "construction": {
+          "type": "object",
+          "required": [
+            "material_improvement_percent",
+            "cost_weights"
+          ],
+          "properties": {
+            "material_improvement_percent": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100
+            },
+            "cost_weights": {
+              "type": "object",
+              "required": [
+                "outdoor_task_exposure",
+                "priority_penalty",
+                "schedule_shift_penalty"
+              ],
+              "properties": {
+                "outdoor_task_exposure": {"type": "number", "minimum": 0},
+                "priority_penalty": {"type": "number", "minimum": 0},
+                "schedule_shift_penalty": {"type": "number", "minimum": 0}
+              },
+              "additionalProperties": false
             }
           }
         },

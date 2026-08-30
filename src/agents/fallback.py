@@ -16,6 +16,7 @@ from src.domain.models import AgentDecision, StableId
 _CHANGE_ACTION_BY_MODE: dict[DecisionMode, ActionType] = {
     DecisionMode.DELIVERY: ActionType.REPLAN_DELIVERIES,
     DecisionMode.PEDESTRIAN: ActionType.REPLAN_PEDESTRIAN_ROUTE,
+    DecisionMode.CONSTRUCTION_DEMO: ActionType.RESCHEDULE_CONSTRUCTION_DEMO,
 }
 
 

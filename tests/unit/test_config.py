@@ -100,6 +100,20 @@ def test_nested_environment_override_updates_policy(monkeypatch: pytest.MonkeyPa
             {"balanced": {"walking_time": 0, "thermal_exposure": 0, "distance": 0}},
         ),
         ("pedestrian", "profiles", {"balanced": {"time": -0.1, "exposure": 1.1}}),
+        (
+            "construction",
+            "cost_weights",
+            {
+                "outdoor_task_exposure": 0,
+                "priority_penalty": 0,
+                "schedule_shift_penalty": 0,
+            },
+        ),
+        (
+            "construction",
+            "cost_weights",
+            {"outdoor_task_exposure": -0.1, "priority_penalty": 1.5, "schedule_shift_penalty": 0.2},
+        ),
     ],
 )
 def test_invalid_policy_weights_are_rejected(

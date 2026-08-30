@@ -453,6 +453,39 @@ class TestTools:
         assert summary.recommended_option_id == "route_coolest"
         assert {c.option_id for c in summary.candidates} == {"route_fastest", "route_coolest"}
 
+    def test_candidate_summary_tool_construction(self):
+        from src.config import Settings
+        from src.domain.scenario_repository import ScenarioRepository
+        from src.engines.construction_scheduler_demo import ConstructionScheduler
+        from src.engines.thermal_risk import ThermalRiskEngine
+        from src.services.construction_demo_service import ConstructionDemoService
+
+        settings = Settings()
+        repository = ScenarioRepository(Path("data"))
+        service = ConstructionDemoService(
+            repository,
+            ConstructionScheduler(
+                settings.construction,
+                settings.thermal_risk,
+                settings.configuration_version,
+                ThermalRiskEngine(settings.thermal_risk, settings.configuration_version),
+            ),
+        )
+        result = service.run_initial()
+        assert result.decision_context is not None
+
+        summary = CandidateSummaryTool().run_construction(result.decision_context)
+
+        assert summary.mode == "CONSTRUCTION_DEMO"
+        assert summary.current_snapshot_id == result.state.active_snapshot_id
+        assert summary.current_plan_id == "construction_schedule_original"
+        assert summary.recommended_option_id == "construction_schedule_optimized"
+        assert summary.material_improvement_met is True
+        assert {c.option_id for c in summary.candidates} == {
+            "construction_schedule_original",
+            "construction_schedule_optimized",
+        }
+
     def test_route_summary_tool_pedestrian(self):
         tool = RouteSummaryTool()
         routes = tool.run_pedestrian(self._pedestrian_result())

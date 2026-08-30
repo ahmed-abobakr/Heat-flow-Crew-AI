@@ -6,6 +6,7 @@ import gradio as gr
 
 from src.config import Settings
 from src.domain.enums import JourneyPreference
+from src.ui.construction_demo import ConstructionDemoController, ConstructionDemoTabSession
 from src.ui.cool_route import (
     CoolRouteController,
     CoolRouteTabSession,
@@ -18,6 +19,7 @@ def build_app(
     settings: Settings,
     delivery_controller: DeliveryFleetController | None = None,
     cool_route_controller: CoolRouteController | None = None,
+    construction_controller: ConstructionDemoController | None = None,
 ) -> gr.Blocks:
     data_status = (
         "simulated offline data" if settings.using_demo_fallback else "configured live providers"
@@ -36,7 +38,7 @@ def build_app(
         with gr.Tab("CoolRoute"):
             _build_cool_route_tab(cool_route_controller)
         with gr.Tab("Construction demo"):
-            gr.Markdown("Fixed construction demonstration will be available in HF-14.")
+            _build_construction_demo_tab(construction_controller)
     return app
 
 
@@ -352,5 +354,141 @@ def _cool_route_error_outputs(session: CoolRouteTabSession | None, message: str)
         gr.skip(),
         gr.skip(),
         gr.Button(interactive=session is not None),
+        gr.Markdown(message, visible=True),
+    )
+
+
+def _build_construction_demo_tab(controller: ConstructionDemoController | None) -> None:
+    gr.Markdown(
+        "Demonstration scenario — not integrated with a live construction-management system."
+    )
+    gr.Markdown(
+        "HeatFlow compares modeled environmental thermal exposure for fixed work schedules. "
+        "It is not medical advice, does not predict heat illness, and does not guarantee safety."
+    )
+    if controller is None:
+        gr.Markdown(
+            "Construction demo is unavailable because application services are not configured."
+        )
+        return
+
+    session_state = gr.State(value=None)
+    with gr.Row():
+        run_button = gr.Button("Run demo", variant="primary")
+        reset_button = gr.Button("Reset demo")
+    error = gr.Markdown(visible=False)
+    summary = gr.Markdown("Run the demo to compare the fixed construction schedules.")
+    provenance = gr.Markdown()
+    decision = gr.Markdown()
+    high_risk = gr.Markdown()
+    kpis = gr.Dataframe(
+        headers=[
+            "Comparison role",
+            "Schedule",
+            "Eligibility",
+            "Reasons",
+            "High-risk conflicts",
+            "Modeled exposure",
+            "Priority penalty",
+            "Shifted tasks",
+            "Total shift",
+            "Weighted cost",
+            "Rank",
+            "Exposure delta (vs original)",
+            "Shift delta (vs original)",
+        ],
+        interactive=False,
+        label="Original, alternative, and recommendation KPIs",
+    )
+    schedule = gr.Dataframe(
+        headers=[
+            "Schedule",
+            "Role",
+            "Task ID",
+            "Task",
+            "Type",
+            "Indoor/outdoor",
+            "Priority",
+            "Planned start (UTC)",
+            "Duration (min)",
+            "Modeled risk",
+            "High-risk conflict",
+            "Exposure (risk-min)",
+            "Shift (min)",
+        ],
+        interactive=False,
+        label="Fixed schedule comparison",
+    )
+    timeline = gr.Markdown()
+
+    async def run(session: ConstructionDemoTabSession | None):
+        try:
+            updated = await controller.run_demo(session)
+            return _construction_outputs(updated, controller, "")
+        except ValueError as exc:
+            return _construction_error_outputs(session, str(exc))
+
+    def reset():
+        return (
+            None,
+            gr.Markdown("Run the demo to compare the fixed construction schedules."),
+            gr.Markdown(),
+            gr.Markdown(),
+            gr.Markdown(),
+            [],
+            [],
+            gr.Markdown(),
+            gr.Button(interactive=True),
+            gr.Markdown(visible=False),
+        )
+
+    output_components = [
+        session_state,
+        summary,
+        provenance,
+        decision,
+        high_risk,
+        kpis,
+        schedule,
+        timeline,
+        run_button,
+        error,
+    ]
+    run_button.click(run, inputs=session_state, outputs=output_components)
+    reset_button.click(reset, outputs=output_components)
+
+
+def _construction_outputs(
+    session: ConstructionDemoTabSession, controller: ConstructionDemoController, message: str
+):
+    assert session.result is not None
+    view = controller.view(session.result, session.decision)
+    return (
+        session,
+        view.summary_markdown,
+        view.provenance_markdown,
+        view.decision_markdown,
+        view.high_risk_markdown,
+        view.kpi_rows,
+        view.schedule_rows,
+        view.timeline_markdown,
+        gr.Button(interactive=False),
+        gr.Markdown(message, visible=bool(message)),
+    )
+
+
+def _construction_error_outputs(
+    session: ConstructionDemoTabSession | None, message: str
+):
+    return (
+        session,
+        gr.skip(),
+        gr.skip(),
+        gr.skip(),
+        gr.skip(),
+        gr.skip(),
+        gr.skip(),
+        gr.skip(),
+        gr.Button(interactive=True),
         gr.Markdown(message, visible=True),
     )

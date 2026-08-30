@@ -11,6 +11,9 @@ Supported flows (HF-13 specification):
   plan application (``DeliveryService.apply_authorized_plan``).
 * Pedestrian: candidate set → pipeline/fallback → policy validation → route
   update (``PedestrianService.apply_authorized_route``).
+* Construction demo (HF-14): fixed schedule set → pipeline/fallback → policy
+  validation → in-memory schedule update
+  (``ConstructionDemoService.apply_authorized_schedule``).
 
 Guarantees enforced here (in addition to the service seams and the policy):
 * Only an accepted ``PolicyResult`` reaches an application seam.
@@ -29,6 +32,13 @@ from src.agents.crew import DecisionOutcome, DecisionPipeline
 from src.agents.tools.optimization_tools import CandidateSummaryTool
 from src.domain.models import PolicyResult
 from src.engines.pedestrian_optimizer import PedestrianOptimizationResult
+from src.services.construction_demo_service import (
+    AuthorizedScheduleApplication,
+    ConstructionDecisionContext,
+    ConstructionDemoService,
+    ConstructionOperationalEvent,
+    ConstructionWorkflowState,
+)
 from src.services.delivery_service import (
     AuthorizedPlanApplication,
     DeliveryDecisionContext,
@@ -66,6 +76,17 @@ class AppliedPedestrianDecision(BaseModel):
     events: tuple[PedestrianOperationalEvent, ...] = ()
 
 
+class AppliedConstructionDecision(BaseModel):
+    """Result of running the pipeline and applying an accepted demo schedule."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    state: ConstructionWorkflowState
+    decision: DecisionOutcome
+    applied: bool
+    events: tuple[ConstructionOperationalEvent, ...] = ()
+
+
 class DecisionExecutor:
     """Authorized-bridge that runs the HF-12 pipeline and applies its outcome."""
 
@@ -74,11 +95,13 @@ class DecisionExecutor:
         pipeline: DecisionPipeline,
         delivery_service: DeliveryService | None = None,
         pedestrian_service: PedestrianService | None = None,
+        construction_service: ConstructionDemoService | None = None,
         candidate_tool: CandidateSummaryTool | None = None,
     ) -> None:
         self._pipeline = pipeline
         self._delivery_service = delivery_service
         self._pedestrian_service = pedestrian_service
+        self._construction_service = construction_service
         self._candidate_tool = candidate_tool or CandidateSummaryTool()
 
     def decide_delivery(
@@ -113,6 +136,20 @@ class DecisionExecutor:
             current_plan_id=current_plan_id,
         )
         return self._apply_pedestrian(state, optimization, outcome)
+
+    def decide_construction(
+        self,
+        state: ConstructionWorkflowState,
+        context: ConstructionDecisionContext,
+    ) -> AppliedConstructionDecision:
+        """Run the fixed demo schedule set through the pipeline and apply if accepted."""
+        summary = self._candidate_tool.run_construction(context)
+        outcome = self._pipeline.decide(
+            summary,
+            current_snapshot_id=state.active_snapshot_id,
+            current_plan_id=state.active_schedule_id,
+        )
+        return self._apply_construction(state, context, outcome)
 
     def _apply_delivery(
         self,
@@ -170,6 +207,35 @@ class DecisionExecutor:
             events=applied.events,
         )
 
+    def _apply_construction(
+        self,
+        state: ConstructionWorkflowState,
+        context: ConstructionDecisionContext,
+        outcome: DecisionOutcome,
+    ) -> AppliedConstructionDecision:
+        policy_result = outcome.policy_result
+        if not self._is_current_construction(state, context, policy_result):
+            return AppliedConstructionDecision(state=state, decision=outcome, applied=False)
+        if self._construction_service is None:
+            return AppliedConstructionDecision(state=state, decision=outcome, applied=False)
+        authorization = AuthorizedScheduleApplication(
+            decision_id=policy_result.decision.decision_id,
+            accepted=True,
+            action=policy_result.decision.action,
+            input_snapshot_id=policy_result.current_snapshot_id,
+            candidate_context_id=policy_result.candidate_context_id,
+            selected_schedule_id=policy_result.decision.selected_option_id,
+        )
+        applied = self._construction_service.apply_authorized_schedule(
+            state, context, authorization
+        )
+        return AppliedConstructionDecision(
+            state=applied.state,
+            decision=outcome,
+            applied=applied.applied,
+            events=applied.events,
+        )
+
     @staticmethod
     def _is_current_delivery(
         state: DeliveryWorkflowState,
@@ -193,5 +259,20 @@ class DecisionExecutor:
             return False
         return (
             policy_result.current_snapshot_id == state.active_snapshot_id
+            and policy_result.candidate_context_id == state.candidate_context_id
+        )
+
+    @staticmethod
+    def _is_current_construction(
+        state: ConstructionWorkflowState,
+        context: ConstructionDecisionContext,
+        policy_result: PolicyResult,
+    ) -> bool:
+        if not policy_result.accepted:
+            return False
+        return (
+            context.input_snapshot_id == state.active_snapshot_id
+            and context.candidate_context_id == state.candidate_context_id
+            and policy_result.current_snapshot_id == state.active_snapshot_id
             and policy_result.candidate_context_id == state.candidate_context_id
         )

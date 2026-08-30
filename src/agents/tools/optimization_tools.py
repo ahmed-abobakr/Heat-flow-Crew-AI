@@ -11,6 +11,7 @@ from __future__ import annotations
 from pydantic import BaseModel, ConfigDict, Field
 
 from src.engines.pedestrian_optimizer import PedestrianOptimizationResult
+from src.services.construction_demo_service import ConstructionDecisionContext
 from src.services.delivery_service import (
     DeliveryCandidateComparison,
     DeliveryDecisionContext,
@@ -92,6 +93,29 @@ def _from_pedestrian(result: PedestrianOptimizationResult) -> CandidateSetSummar
     )
 
 
+def _from_construction(context: ConstructionDecisionContext) -> CandidateSetSummary:
+    return CandidateSetSummary(
+        mode="CONSTRUCTION_DEMO",
+        current_snapshot_id=context.input_snapshot_id or "",
+        candidate_context_id=context.candidate_context_id,
+        current_plan_id=context.original_schedule_id,
+        recommended_option_id=context.recommended_schedule_id,
+        material_improvement_met=not context.keep_current,
+        candidates=tuple(
+            CandidateSummary(
+                option_id=item.schedule_id,
+                label=item.schedule_id,
+                eligible=item.eligible,
+                reason_codes=tuple(code for code in item.reason_codes),
+                weighted_cost=item.weighted_cost,
+                rank=item.rank,
+                snapshot_id=item.input_snapshot_id,
+            )
+            for item in context.eligible_comparisons
+        ),
+    )
+
+
 class CandidateSummaryTool:
     """Repackage a deterministic optimizer result into typed candidate output."""
 
@@ -100,3 +124,6 @@ class CandidateSummaryTool:
 
     def run_pedestrian(self, result: PedestrianOptimizationResult) -> CandidateSetSummary:
         return _from_pedestrian(result)
+
+    def run_construction(self, context: ConstructionDecisionContext) -> CandidateSetSummary:
+        return _from_construction(context)

@@ -91,6 +91,16 @@ class PedestrianPolicySettings(BaseModel):
         return value
 
 
+class ConstructionPolicySettings(BaseModel):
+    material_improvement_percent: float = Field(ge=0, le=100)
+    cost_weights: dict[str, float]
+
+    @field_validator("cost_weights")
+    @classmethod
+    def validate_cost_weights(cls, value: dict[str, float]) -> dict[str, float]:
+        return _validate_weight_mapping(value, "cost_weights")
+
+
 class ProviderTimeoutSettings(BaseModel):
     thermal_timeout_seconds: int = Field(gt=0, le=60)
     routing_timeout_seconds: int = Field(gt=0, le=60)
@@ -144,6 +154,9 @@ class Settings(BaseSettings):
     thermal_risk: ThermalRiskSettings = ThermalRiskSettings(**_policy_section("thermal_risk"))
     delivery: DeliveryPolicySettings = DeliveryPolicySettings(**_policy_section("delivery"))
     pedestrian: PedestrianPolicySettings = PedestrianPolicySettings(**_policy_section("pedestrian"))
+    construction: ConstructionPolicySettings = ConstructionPolicySettings(
+        **_policy_section("construction")
+    )
     providers: ProviderTimeoutSettings = ProviderTimeoutSettings(**_policy_section("providers"))
 
     @model_validator(mode="after")
