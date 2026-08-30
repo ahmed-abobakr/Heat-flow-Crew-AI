@@ -220,9 +220,7 @@ class DecisionPipeline:
             events=tuple(events),
         )
 
-    def _produce_decision(
-        self, summary: CandidateSetSummary
-    ) -> tuple[AgentDecision | None, str]:
+    def _produce_decision(self, summary: CandidateSetSummary) -> tuple[AgentDecision | None, str]:
         """Invoke the optional CrewAI boundary without blocking the workflow."""
         if self._decision_producer is None:
             return None, "agent_unavailable"

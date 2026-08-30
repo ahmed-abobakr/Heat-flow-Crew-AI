@@ -89,9 +89,7 @@ class CoolRouteController:
                 current.workflow_session, result.state, result, current.decision
             )
         decision = self._executor.decide_pedestrian(result.state, result.optimization)
-        return CoolRouteTabSession(
-            current.workflow_session, decision.state, result, decision
-        )
+        return CoolRouteTabSession(current.workflow_session, decision.state, result, decision)
 
     def view(
         self, result: PedestrianWorkflowResult, decision: AppliedPedestrianDecision | None = None
@@ -181,8 +179,7 @@ def _decision(
     return (
         "### Outcome\n"
         "Optimizer recommendation: "
-        f"`{recommendation}` (pending validation — not selected or applied)."
-        + before_after
+        f"`{recommendation}` (pending validation — not selected or applied)." + before_after
     )
 
 
@@ -339,8 +336,7 @@ def _timeline(
             for event in decision.decision.events
         )
         lines.extend(
-            f"- — **{event.stage} / {event.status}:** {event.summary}"
-            for event in decision.events
+            f"- — **{event.stage} / {event.status}:** {event.summary}" for event in decision.events
         )
     return "\n".join(lines)
 

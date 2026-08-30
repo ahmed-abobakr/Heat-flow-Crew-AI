@@ -279,8 +279,7 @@ def _timeline(
             for event in decision.decision.events
         )
         lines.extend(
-            f"- — **{event.stage} / {event.status}:** {event.summary}"
-            for event in decision.events
+            f"- — **{event.stage} / {event.status}:** {event.summary}" for event in decision.events
         )
     return "\n".join(lines)
 

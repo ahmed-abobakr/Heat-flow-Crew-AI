@@ -178,7 +178,8 @@ def test_equal_values_normalize_to_zero_and_rank_by_plan_id() -> None:
     ranks = {comparison.plan_id: comparison.rank for comparison in result.comparisons}
 
     assert all(
-        comparison.normalized_terms == {
+        comparison.normalized_terms
+        == {
             "travel_time": 0.0,
             "thermal_exposure": 0.0,
             "delivery_delay": 0.0,
@@ -406,17 +407,13 @@ def test_provider_routed_orders_must_pass_hf06_before_hf07_admission() -> None:
         ),
         _optimizer(settings),
         candidate_generator=generator,
-        exposure_engine=RouteExposureEngine(
-            settings.thermal_risk, settings.configuration_version
-        ),
+        exposure_engine=RouteExposureEngine(settings.thermal_risk, settings.configuration_version),
     )
 
     validation, result = service.generate_and_optimize(snapshot)
 
     generated = [
-        plan
-        for plan in validation.plans
-        if plan.plan_id.startswith("delivery_plan_generated")
+        plan for plan in validation.plans if plan.plan_id.startswith("delivery_plan_generated")
     ]
     assert len(provider.requests) == 2
     assert len(generated) == 2
@@ -442,9 +439,7 @@ def test_valid_provider_routed_order_is_admitted_and_ranked_by_hf07() -> None:
         candidate_generator=RoutedDeliveryCandidateGenerator(
             _ValidFixtureRouteProvider(), max_candidates=1
         ),
-        exposure_engine=RouteExposureEngine(
-            settings.thermal_risk, settings.configuration_version
-        ),
+        exposure_engine=RouteExposureEngine(settings.thermal_risk, settings.configuration_version),
     )
 
     validation, result = service.generate_and_optimize(snapshot)

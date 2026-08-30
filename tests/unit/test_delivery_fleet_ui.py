@@ -130,9 +130,6 @@ def test_controller_uses_session_state_for_initial_and_changed_workflows() -> No
     session = controller.new_session()
 
     initial = asyncio.run(controller.run_demo(session))
-    thermal = service._thermal_provider
-    assert isinstance(thermal, MockThermalProvider)
-    thermal._snapshot_id = "delivery_thermal_changed"
     changed = asyncio.run(controller.simulate_thermal_change(initial))
 
     assert initial.state is not None

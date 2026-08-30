@@ -525,9 +525,7 @@ def _construction_outputs(
     )
 
 
-def _construction_error_outputs(
-    session: ConstructionDemoTabSession | None, message: str
-):
+def _construction_error_outputs(session: ConstructionDemoTabSession | None, message: str):
     return (
         session,
         gr.skip(),

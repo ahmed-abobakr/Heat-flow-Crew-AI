@@ -99,8 +99,7 @@ def test_incomplete_exposure_is_ineligible_without_zeroing_partial_metrics() -> 
     assert validation.total_exposure_risk_minutes is None
     assert validation.high_heat_minutes is None
     assert (
-        validation.scored_exposure_risk_minutes
-        == exposures[cooler.id].scored_exposure_risk_minutes
+        validation.scored_exposure_risk_minutes == exposures[cooler.id].scored_exposure_risk_minutes
     )
     assert validation.scored_high_heat_minutes == exposures[cooler.id].scored_high_heat_minutes
     assert validation.unscored_segment_ids == ("cooler_01",)
@@ -121,8 +120,7 @@ def test_late_critical_stop_gets_window_and_priority_reasons() -> None:
     )
     late_scenario = scenario.model_copy(
         update={
-            "stops": (late_stop,)
-            + tuple(stop for stop in scenario.stops if stop != critical_stop)
+            "stops": (late_stop,) + tuple(stop for stop in scenario.stops if stop != critical_stop)
         }
     )
 

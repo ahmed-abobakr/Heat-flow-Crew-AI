@@ -61,9 +61,7 @@ class DeliveryWorkflowSession:
         self._scores: OrderedDict[tuple[str, str, str, str, str], RouteExposureResult] = (
             OrderedDict()
         )
-        self._provider_results: OrderedDict[tuple[object, ...], _ProviderCacheEntry] = (
-            OrderedDict()
-        )
+        self._provider_results: OrderedDict[tuple[object, ...], _ProviderCacheEntry] = OrderedDict()
 
     def get(self, key: tuple[str, str, str, str, str]) -> RouteExposureResult | None:
         result = self._scores.get(key)
@@ -724,7 +722,12 @@ class DeliveryService:
         if isinstance(cached, ProviderResult):
             return self._cached_provider_result(cached)
         try:
-            result = await self._thermal_provider.get_conditions(coordinates, interval)
+            selector = getattr(self._thermal_provider, "get_snapshot", None)
+            result = (
+                await selector(fallback_snapshot_id)
+                if callable(selector) and fallback_snapshot_id != "delivery_thermal_initial"
+                else await self._thermal_provider.get_conditions(coordinates, interval)
+            )
             if not isinstance(result, ProviderResult) or not isinstance(
                 result.value, ThermalSnapshot
             ):

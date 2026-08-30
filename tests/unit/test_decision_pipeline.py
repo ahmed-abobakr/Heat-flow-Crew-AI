@@ -263,13 +263,11 @@ class TestFallback:
             CandidateSummary(option_id="plan_a", label="plan_a", eligible=True, rank=1),
         )
         summary = _summary(candidates=candidates, recommended=None)
-        a = build_fallback_decision(
-            summary, DecisionMode.DELIVERY, "d", "snap_1", "baseline"
-        )
-        b = build_fallback_decision(
-            summary, DecisionMode.DELIVERY, "d", "snap_1", "baseline"
-        )
+        a = build_fallback_decision(summary, DecisionMode.DELIVERY, "d", "snap_1", "baseline")
+        b = build_fallback_decision(summary, DecisionMode.DELIVERY, "d", "snap_1", "baseline")
         assert a.selected_option_id == b.selected_option_id
+
+
 class TestDecisionPipeline:
     def test_agent_producer_source_and_accepted(self):
         def producer(summary):
@@ -398,7 +396,6 @@ class TestDecisionPipeline:
         # No fallback event when agent produces a valid decision
         statuses = [e.status for e in outcome.events]
         assert "fallback_used" not in statuses
-
 
     def test_policy_result_carries_snapshot_and_candidate_context(self):
         pipeline = DecisionPipeline(ActionPolicyValidator())

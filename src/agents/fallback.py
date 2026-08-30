@@ -47,9 +47,7 @@ def build_fallback_decision(
     if summary.material_improvement_met and eligible:
         # Prefer the optimizer recommendation, else the lowest-cost eligible
         # candidate (lowest rank), with a deterministic tie-break by id.
-        pick = next(
-            (c for c in eligible if c.option_id == summary.recommended_option_id), None
-        )
+        pick = next((c for c in eligible if c.option_id == summary.recommended_option_id), None)
         if pick is None:
             pick = min(
                 eligible,

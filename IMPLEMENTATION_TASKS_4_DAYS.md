@@ -763,23 +763,108 @@ evidence for HF-17/release review.
 **Estimate:** 4 hours  
 **Depends on:** HF-13, HF-15, HF-16
 
-**Description:** Validate deterministic logic and primary user journeys before deployment.
+**Description:** Produce reproducible, offline evidence that the implemented
+modular monolith meets the MVP architecture acceptance criteria before HF-18
+packages it for a Space. HF-17 verifies the delivered deterministic and
+degraded-mode behavior; it does not add product features, live-provider
+credentials, browser automation infrastructure, or deployment changes.
 
 **Specification:**
 
-- Run unit tests for thermal risk, route exposure, delivery optimization, pedestrian optimization, action policy and agent tools.
-- Add integration tests for Delivery and Pedestrian flows using mock providers and agent output/fallback.
-- Perform manual acceptance checks for all P0 user stories, freshness labels, disclaimers, reset controls and error states.
-- Test all provider-failure modes and the no-action path.
-- Record defects by severity; P0 defects block release, P1 defects need a documented owner/workaround.
+- Establish one repeatable offline verification command set: the complete test
+  suite, configured lint/format checks, and a whitespace/diff check. It must
+  run with no network access, API key, external LLM, live provider, or Gradio
+  browser. Record the command, result, test count, duration, environment, and
+  non-blocking warnings in the test report; never record secret values.
+- Verify the architecture test pyramid rather than only a pass count:
+  1. Unit coverage must exercise typed input/output rejection; thermal-risk
+     and route-exposure aggregation/incomplete data; delivery constraints,
+     ranking, material-improvement and no-action paths; pedestrian preference
+     profiles and detour rejection; construction isolation; deterministic
+     fallback; and every relevant policy reason code.
+  2. Offline integration coverage must drive Delivery and CoolRoute through
+     normalized mock/demo providers, exposure, optimization, candidate summary,
+     decision/fallback, policy authorization, and in-memory state application.
+     Cover initial and changed snapshots, stale/non-applying decisions,
+     duplicate decision application, and session/configuration/snapshot cache
+     isolation.
+  3. UI smoke/acceptance coverage must load all four tabs and invoke callback
+     functions without a browser. Assert rendered values reproduce returned
+     view data, reset creates a clean per-tab session, safe errors do not leak
+     exception details, and callbacks do not perform provider/engine/optimizer/
+     policy work directly.
+- Run a deterministic failure-drill matrix with doubles for each boundary:
+  FortyGuard timeout, retryable connection error, malformed/oversized thermal
+  response, cached thermal fallback, simulated thermal fallback, routing
+  timeout/connection error/malformed geometry, unavailable or timed-out agent,
+  malformed/unknown agent decision, and an unavailable UI service. For every
+  row assert the prescribed result: a bounded retry or failure, the matching
+  demo/cache fallback, truthful source/freshness/provenance, policy-valid or
+  explicitly non-applying outcome, and no secret/prompt/raw exception text.
+- Perform the following manual acceptance script against local demo mode with
+  external providers disabled, recording PASS/FAIL and a concise observation
+  for every step:
+  1. Start the app without secrets and confirm all four tabs load with the
+     modeled-exposure/non-medical wording and no live-data claim.
+  2. In Delivery Fleet, run the initial scenario, inspect baseline/current/
+     recommended comparison, provenance, candidate reasons, lifecycle events,
+     and then simulate the material thermal change. Confirm the displayed
+     action and selected plan are policy-authorized. Reset and rerun.
+  3. In CoolRoute, run each `Balanced`, `Cooler`, and `Faster` preference,
+     inspect fastest/coolest/reference/recommended rows and source labels, then
+     simulate the hotspot change. Confirm the action/no-action result is
+     traceable to displayed metrics. Reset and rerun.
+  4. In Construction Demo, compare fixed original/alternative schedules,
+     confirm the explicit demo-only/no-integration wording, then reset and
+     rerun. Confirm it does not alter Delivery or CoolRoute state.
+  5. Confirm the About page describes only the implemented single-process,
+     session-local, no-database architecture and its provider → deterministic
+     calculation → bounded agent/fallback → policy → authorized-state flow.
+  6. Force at least one safe callback failure and one provider/agent fallback
+     using existing test/double paths. Confirm controls permit reset/retry,
+     affected results show the approved fallback label, and no stack trace,
+     credential, prompt, provider payload, or raw exception appears.
+- Review structured audit output from the failure drills. Verify correlation,
+  scenario/journey, snapshot, configuration (where applicable), provider,
+  outcome, attempt/timing, candidate, decision/action/selected-option, policy,
+  fallback, and safe error-category facts. Verify agent start/success/failure
+  events are high-level only; do not treat server logs as UI timelines.
+- Create a versioned HF-17 test report and acceptance checklist in `docs/`
+  containing: commit/revision under test; commands and results; automated
+  coverage/failure-drill matrix; manual-script evidence; known warnings;
+  defects; and QA recommendation. Record only safe IDs/statuses, never raw
+  logs containing sensitive data.
+- Triage every discovered defect. P0 (security disclosure, unsafe action,
+  incorrect safety/provenance claim, deterministic failure, startup failure,
+  or broken P0 demo) blocks HF-18. P1 requires an owner, mitigation, and
+  explicit TL acceptance; P2 may be deferred with rationale. Re-run affected
+  checks after each fix and update the report rather than relying on verbal
+  confirmation.
 
 **Acceptance criteria:**
 
-- All deterministic and integration tests pass with no network dependency.
-- Both modes produce the expected scenario outcome and a traceable explanation.
-- No P0 defects remain open.
+- The documented offline command set passes from a clean environment with no
+  live-provider, LLM, API-key, or browser dependency; lint/format/diff checks
+  also pass or have an explicitly approved, non-security exception.
+- Automated evidence covers every layer in Architecture §21.1 and all HF-16
+  degraded paths. Failure drills prove bounded behavior, correct deterministic
+  fallback order, truthful `LIVE`/`CACHED`/`SIMULATED` labels, policy-before-
+  mutation, cache/session isolation, and redaction of injected sentinel
+  secrets/prompts/exception text.
+- The manual script passes for Delivery Fleet, CoolRoute, Construction Demo,
+  and About / Architecture. Delivery and CoolRoute each demonstrate their
+  expected initial and changed-snapshot outcome; every populated result is
+  explainable from visible metrics, provenance, candidate comparison, and safe
+  operational events. All tabs reset and rerun independently in one browser
+  session.
+- The report includes reproducible evidence, a completed checklist, and a
+  severity-triaged defect list. No P0 defect is open; every accepted P1 has a
+  documented owner, mitigation, and TL sign-off. QA recommends release and TL
+  records final readiness approval before HF-18 begins.
 
-**Deliverables:** test report, acceptance checklist, defect list/resolution notes.
+**Deliverables:** versioned offline test report; completed manual acceptance
+checklist; automated/failure-drill matrix; severity-triaged defect and
+resolution notes; QA release recommendation and TL readiness sign-off.
 
 ## HF-18 — Prepare Hugging Face Space and deployment documentation
 

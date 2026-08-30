@@ -162,11 +162,7 @@ class DeliveryOptimizer:
             None,
         )
         reference = next(
-            (
-                plan
-                for plan in validation_set.plans
-                if plan.plan_id == reference_plan_id
-            ),
+            (plan for plan in validation_set.plans if plan.plan_id == reference_plan_id),
             None,
         )
         raw_by_plan_id = {plan.plan_id: self._raw_metrics(plan) for plan in validation_set.plans}
@@ -175,8 +171,7 @@ class DeliveryOptimizer:
             for plan in validation_set.plans
         }
         stored_baseline_is_eligible = (
-            stored_baseline is not None
-            and not candidate_reasons[stored_baseline.plan_id]
+            stored_baseline is not None and not candidate_reasons[stored_baseline.plan_id]
         )
         if not stored_baseline_is_eligible:
             candidate_reasons = {
@@ -193,8 +188,7 @@ class DeliveryOptimizer:
         normalized_by_plan_id = self._normalized_terms(eligible_ids, raw_by_plan_id)
         cost_by_plan_id = {
             plan_id: sum(
-                self._weights[term] * normalized_by_plan_id[plan_id][term]
-                for term in _COST_TERMS
+                self._weights[term] * normalized_by_plan_id[plan_id][term] for term in _COST_TERMS
             )
             for plan_id in eligible_ids
         }
@@ -205,11 +199,7 @@ class DeliveryOptimizer:
             )
         }
 
-        reference_cost = (
-            cost_by_plan_id.get(reference_plan_id)
-            if reference is not None
-            else None
-        )
+        reference_cost = cost_by_plan_id.get(reference_plan_id) if reference is not None else None
         comparisons = tuple(
             self._comparison(
                 plan,
@@ -349,9 +339,7 @@ class DeliveryOptimizer:
             baseline_constraint_eligibility_delta=self._constraint_eligibility_delta(
                 plan, stored_baseline
             ),
-            reference_deltas=self._deltas(
-                raw, self._raw_metrics(reference) if reference else None
-            ),
+            reference_deltas=self._deltas(raw, self._raw_metrics(reference) if reference else None),
             material_improvement_percent=improvement,
             input_snapshot_id=plan.exposure_snapshot_id,
             configuration_version=plan.configuration_version,
@@ -514,15 +502,12 @@ class DeliveryOptimizer:
     def meets_material_improvement(self, reference_cost: float, candidate_cost: float) -> bool:
         """Apply the versioned delivery replacement threshold without rounding."""
         improvement = self.material_improvement_percent(reference_cost, candidate_cost)
-        return (
-            improvement is not None
-            and (
-                improvement > self._settings.material_improvement_percent
-                or isclose(
-                    improvement,
-                    self._settings.material_improvement_percent,
-                    abs_tol=1e-12,
-                )
+        return improvement is not None and (
+            improvement > self._settings.material_improvement_percent
+            or isclose(
+                improvement,
+                self._settings.material_improvement_percent,
+                abs_tol=1e-12,
             )
         )
 

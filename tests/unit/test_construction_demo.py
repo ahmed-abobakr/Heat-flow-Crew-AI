@@ -49,9 +49,7 @@ def _service() -> tuple[ConstructionDemoService, ScenarioRepository]:
 
 
 def _executor(service: ConstructionDemoService) -> DecisionExecutor:
-    return DecisionExecutor(
-        DecisionPipeline(ActionPolicyValidator()), construction_service=service
-    )
+    return DecisionExecutor(DecisionPipeline(ActionPolicyValidator()), construction_service=service)
 
 
 class TestConstructionSchedulerEngine:
@@ -103,9 +101,7 @@ class TestConstructionSchedulerEngine:
         for comparison in result.comparisons:
             assert ConstructionReasonCode.OUTDOOR_TASK_UNSCORED not in comparison.reason_codes
             indoor = next(
-                score
-                for score in comparison.task_scores
-                if score.task_id == "task_electrical"
+                score for score in comparison.task_scores if score.task_id == "task_electrical"
             )
             assert not indoor.high_risk_conflict
             assert indoor.exposure_risk_minutes == 0.0

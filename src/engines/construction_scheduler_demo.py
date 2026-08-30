@@ -399,9 +399,7 @@ class ConstructionScheduler:
         self, risks_by_timestamp: dict[datetime, float]
     ) -> tuple[HighRiskInterval, ...]:
         return tuple(
-            HighRiskInterval(
-                condition_timestamp=timestamp, normalized_risk=risk
-            )
+            HighRiskInterval(condition_timestamp=timestamp, normalized_risk=risk)
             for timestamp, risk in sorted(risks_by_timestamp.items())
             if risk >= self._thermal_settings.high_heat_risk_threshold
         )

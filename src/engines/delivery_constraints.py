@@ -212,9 +212,7 @@ class DeliveryConstraintValidator:
             service_start = max(arrival, stop.earliest_time)
             departure = service_start + timedelta(minutes=stop.service_duration_minutes)
             wait_minutes = (service_start - arrival).total_seconds() / 60
-            lateness_minutes = max(
-                0.0, (service_start - stop.latest_time).total_seconds() / 60
-            )
+            lateness_minutes = max(0.0, (service_start - stop.latest_time).total_seconds() / 60)
             within_time_window = lateness_minutes <= self._settings.max_delivery_delay_minutes
             timings.append(
                 DeliveryStopTiming(

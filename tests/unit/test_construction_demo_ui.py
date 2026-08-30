@@ -110,9 +110,8 @@ def test_construction_reset_callback_restores_pre_run_view() -> None:
 
     assert reset_outputs[0] is None
     assert reset_outputs[8].interactive is True
-    assert (
-        "Run the demo to compare the fixed construction schedules."
-        in str(reset_outputs[1].value)
+    assert "Run the demo to compare the fixed construction schedules." in str(
+        reset_outputs[1].value
     )
 
 

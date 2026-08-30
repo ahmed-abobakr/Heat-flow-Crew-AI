@@ -259,9 +259,7 @@ class DecisionExecutor:
         )
 
     @staticmethod
-    def _is_current_pedestrian(
-        state: PedestrianWorkflowState, policy_result: PolicyResult
-    ) -> bool:
+    def _is_current_pedestrian(state: PedestrianWorkflowState, policy_result: PolicyResult) -> bool:
         if not policy_result.accepted:
             return False
         return (

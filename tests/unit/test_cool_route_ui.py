@@ -352,8 +352,9 @@ def test_pure_mapper_simulated_fallback_label_with_reason() -> None:
     result = service.run_initial(JourneyPreference.BALANCED)
     simulated = _with_statuses(
         result,
-        _thermal_status("fallback_simulated", "Simulated thermal data")
-        .model_copy(update={"fallback_reason": "ConnectionError"}),
+        _thermal_status("fallback_simulated", "Simulated thermal data").model_copy(
+            update={"fallback_reason": "ConnectionError"}
+        ),
     )
 
     view = cool_route_view(simulated, "Africa/Cairo")

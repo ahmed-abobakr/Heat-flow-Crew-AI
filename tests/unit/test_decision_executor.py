@@ -106,9 +106,7 @@ class TestDeliveryExecutor:
     def test_initial_delivery_select_applies_an_accepted_replan(self) -> None:
         service, repository = _delivery_service()
         executor = _executor(delivery=service)
-        result = service.run_initial(
-            repository.load_thermal_snapshot("delivery_thermal_initial")
-        )
+        result = service.run_initial(repository.load_thermal_snapshot("delivery_thermal_initial"))
 
         applied = executor.decide_delivery(result.state, result.decision_context)
 
@@ -123,9 +121,7 @@ class TestDeliveryExecutor:
     def test_delivery_duplicate_accepted_decision_is_an_idempotent_noop(self) -> None:
         service, repository = _delivery_service()
         executor = _executor(delivery=service)
-        result = service.run_initial(
-            repository.load_thermal_snapshot("delivery_thermal_initial")
-        )
+        result = service.run_initial(repository.load_thermal_snapshot("delivery_thermal_initial"))
 
         first = executor.decide_delivery(result.state, result.decision_context)
         assert first.applied
@@ -143,15 +139,16 @@ class TestDeliveryExecutor:
         )
         assert not duplicate.applied
         assert duplicate.events == ()
-        assert first.state.applied_decision_ids.count(
-            first.decision.policy_result.decision.decision_id
-        ) == 1
+        assert (
+            first.state.applied_decision_ids.count(
+                first.decision.policy_result.decision.decision_id
+            )
+            == 1
+        )
 
     def test_delivery_keep_current_is_accepted_and_preserves_active_plan(self) -> None:
         service, repository = _delivery_service()
-        result = service.run_initial(
-            repository.load_thermal_snapshot("delivery_thermal_initial")
-        )
+        result = service.run_initial(repository.load_thermal_snapshot("delivery_thermal_initial"))
 
         def producer(summary):
             return AgentDecision(
@@ -175,9 +172,7 @@ class TestDeliveryExecutor:
 
     def test_delivery_rejected_outcome_changes_nothing(self) -> None:
         service, repository = _delivery_service()
-        result = service.run_initial(
-            repository.load_thermal_snapshot("delivery_thermal_initial")
-        )
+        result = service.run_initial(repository.load_thermal_snapshot("delivery_thermal_initial"))
 
         def producer(_summary):
             return AgentDecision(
@@ -190,9 +185,7 @@ class TestDeliveryExecutor:
                 selected_option_id="delivery_plan_cooler",
             )
 
-        pipeline = DecisionPipeline(
-            ActionPolicyValidator(), decision_producer=producer
-        )
+        pipeline = DecisionPipeline(ActionPolicyValidator(), decision_producer=producer)
         executor = DecisionExecutor(pipeline, delivery_service=service)
         decision = executor.decide_delivery(result.state, result.decision_context)
 
@@ -204,9 +197,7 @@ class TestDeliveryExecutor:
     def test_delivery_stale_context_is_not_applied(self) -> None:
         service, repository = _delivery_service()
         executor = _executor(delivery=service)
-        result = service.run_initial(
-            repository.load_thermal_snapshot("delivery_thermal_initial")
-        )
+        result = service.run_initial(repository.load_thermal_snapshot("delivery_thermal_initial"))
         # Decide against the initial context, then present a state that has
         # advanced to a different snapshot/context.
         advanced = result.state.model_copy(
@@ -222,9 +213,7 @@ class TestDeliveryExecutor:
         """Initial selection, then a material thermal change re-decides/re-plans."""
         service, repository = _delivery_service()
         executor = _executor(delivery=service)
-        initial = service.run_initial(
-            repository.load_thermal_snapshot("delivery_thermal_initial")
-        )
+        initial = service.run_initial(repository.load_thermal_snapshot("delivery_thermal_initial"))
 
         first = executor.decide_delivery(initial.state, initial.decision_context)
         assert first.applied
@@ -284,9 +273,12 @@ class TestPedestrianExecutor:
         )
         assert not duplicate.applied
         assert duplicate.events == ()
-        assert first.state.applied_decision_ids.count(
-            first.decision.policy_result.decision.decision_id
-        ) == 1
+        assert (
+            first.state.applied_decision_ids.count(
+                first.decision.policy_result.decision.decision_id
+            )
+            == 1
+        )
 
     def test_pedestrian_keep_current_is_accepted(self) -> None:
         service, repository = _pedestrian_service()
@@ -366,9 +358,7 @@ class TestExecutorGuards:
     def test_missing_service_is_a_safe_no_apply(self) -> None:
         service, repository = _delivery_service()
         executor = _executor(delivery=None)
-        result = service.run_initial(
-            repository.load_thermal_snapshot("delivery_thermal_initial")
-        )
+        result = service.run_initial(repository.load_thermal_snapshot("delivery_thermal_initial"))
 
         decision = executor.decide_delivery(result.state, result.decision_context)
 
@@ -396,9 +386,7 @@ class TestPolicyThresholdRejection:
     def test_below_material_improvement_rejects_and_changes_nothing(self) -> None:
         """A replan below the improvement threshold is not a successful decision."""
         service, repository = _delivery_service()
-        result = service.run_initial(
-            repository.load_thermal_snapshot("delivery_thermal_initial")
-        )
+        result = service.run_initial(repository.load_thermal_snapshot("delivery_thermal_initial"))
 
         def producer(summary):
             return AgentDecision(
@@ -459,18 +447,12 @@ class TestDecisionPipelineIds:
                 recommended_option_id="plan_b",
                 material_improvement_met=True,
                 candidates=(
-                    CandidateSummary(
-                        option_id="plan_a", label="plan_a", eligible=True, rank=2
-                    ),
-                    CandidateSummary(
-                        option_id="plan_b", label="plan_b", eligible=True, rank=1
-                    ),
+                    CandidateSummary(option_id="plan_a", label="plan_a", eligible=True, rank=2),
+                    CandidateSummary(option_id="plan_b", label="plan_b", eligible=True, rank=1),
                 ),
             )
 
-        ids = {
-            pipeline._next_auto_decision_id() for _ in range(5)
-        }
+        ids = {pipeline._next_auto_decision_id() for _ in range(5)}
         assert len(ids) == 5
 
 
@@ -549,9 +531,7 @@ class TestPedestrianExecutorProviders:
         service, repository = _pedestrian_service(with_providers=True)
         executor = _executor(pedestrian=service)
 
-        initial = asyncio.run(
-            service.run_initial_from_providers(JourneyPreference.BALANCED)
-        )
+        initial = asyncio.run(service.run_initial_from_providers(JourneyPreference.BALANCED))
         first = executor.decide_pedestrian(initial.state, initial.optimization)
         assert first.decision.policy_result.accepted
         assert first.applied
@@ -560,25 +540,19 @@ class TestPedestrianExecutorProviders:
         thermal = service._thermal_provider
         assert isinstance(thermal, MockThermalProvider)
         thermal._snapshot_id = "pedestrian_thermal_changed"
-        reeval = asyncio.run(
-            service.reevaluate_from_providers(first.state, service.new_session())
-        )
+        reeval = asyncio.run(service.reevaluate_from_providers(first.state, service.new_session()))
         assert reeval.state.active_snapshot_id == "pedestrian_thermal_changed"
 
         second = executor.decide_pedestrian(reeval.state, reeval.optimization)
         assert second.decision.policy_result.accepted
         assert second.applied
-        assert len(second.state.applied_decision_ids) == len(
-            first.state.applied_decision_ids
-        ) + 1
+        assert len(second.state.applied_decision_ids) == len(first.state.applied_decision_ids) + 1
 
     def test_route_application_event_timestamp_is_deterministic(self) -> None:
         """The pedestrian application event uses the snapshot timestamp, not now()."""
         service, repository = _pedestrian_service(with_providers=True)
         executor = _executor(pedestrian=service)
-        result = asyncio.run(
-            service.run_initial_from_providers(JourneyPreference.BALANCED)
-        )
+        result = asyncio.run(service.run_initial_from_providers(JourneyPreference.BALANCED))
 
         decision = executor.decide_pedestrian(result.state, result.optimization)
 

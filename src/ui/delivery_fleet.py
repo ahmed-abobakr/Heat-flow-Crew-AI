@@ -85,9 +85,7 @@ class DeliveryFleetController:
                 current.workflow_session, result.state, result, current.decision
             )
         decision = self._executor.decide_delivery(result.state, result.decision_context)
-        return DeliveryTabSession(
-            current.workflow_session, decision.state, result, decision
-        )
+        return DeliveryTabSession(current.workflow_session, decision.state, result, decision)
 
     def view(
         self, result: DeliveryWorkflowResult, decision: AppliedDeliveryDecision | None = None
@@ -171,9 +169,7 @@ def _provenance(result: DeliveryWorkflowResult, timezone: str) -> str:
     ]
     for status in result.provider_statuses:
         fallback = f" Fallback: `{status.fallback_reason}`." if status.fallback_reason else ""
-        lines.append(
-            f"- `{status.resource}` / `{status.outcome}` — {status.summary}.{fallback}"
-        )
+        lines.append(f"- `{status.resource}` / `{status.outcome}` — {status.summary}.{fallback}")
     return "\n".join(lines)
 
 
@@ -189,8 +185,7 @@ def _decision(
         return "### Outcome\nNo action: no material thermal change requires re-planning." + carried
     if result.replan_status is ReplanStatus.INSUFFICIENT_THERMAL_DATA:
         return (
-            "### Outcome\n"
-            "Insufficient thermal data to calculate modeled exposure for this route."
+            "### Outcome\nInsufficient thermal data to calculate modeled exposure for this route."
         )
     if decision is not None:
         return _decision_outcome(decision)
@@ -280,8 +275,7 @@ def _timeline(
             for event in decision.decision.events
         )
         lines.extend(
-            f"- — **{event.stage} / {event.status}:** {event.summary}"
-            for event in decision.events
+            f"- — **{event.stage} / {event.status}:** {event.summary}" for event in decision.events
         )
     return "\n".join(lines)
 
@@ -290,12 +284,14 @@ def _candidate_rows(result: DeliveryWorkflowResult) -> list[list[str]]:
     state = result.state
     rows: list[list[str]] = []
     for item in state.active_comparisons:
-        reasons = tuple(
-            f"{reason.code.value}: {reason.detail}" for reason in item.constraint_reasons
-        ) + tuple(
-            f"{reason.source.value}/{reason.code.value}: {reason.detail}"
-            for reason in item.exclusion_reasons
-        ) + tuple(reason.code.value for reason in item.optimizer_reason_codes)
+        reasons = (
+            tuple(f"{reason.code.value}: {reason.detail}" for reason in item.constraint_reasons)
+            + tuple(
+                f"{reason.source.value}/{reason.code.value}: {reason.detail}"
+                for reason in item.exclusion_reasons
+            )
+            + tuple(reason.code.value for reason in item.optimizer_reason_codes)
+        )
         rows.append(
             [
                 item.plan_id,
@@ -316,9 +312,7 @@ def _candidate_rows(result: DeliveryWorkflowResult) -> list[list[str]]:
     return rows
 
 
-def _kpi_rows(
-    result: DeliveryWorkflowResult, plan_ids: dict[str, str]
-) -> list[list[str]]:
+def _kpi_rows(result: DeliveryWorkflowResult, plan_ids: dict[str, str]) -> list[list[str]]:
     """Present already-computed baseline/reference/recommendation KPIs side by side."""
     comparisons = {item.plan_id: item for item in result.state.active_comparisons}
     rows: list[list[str]] = []
