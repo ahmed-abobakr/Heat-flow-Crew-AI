@@ -970,22 +970,107 @@ deployment-readiness record; release-owner Space handoff checklist.
 **Estimate:** 2 hours  
 **Depends on:** HF-17, HF-18
 
-**Description:** Validate that the presentation proves the evaluation criteria, not merely that screens work.
+**Description:** Package and rehearse a short, evidence-led judge demonstration
+of the released MVP. The presentation must prove the two primary workflows,
+thermal-data influence, deterministic/policy-controlled decisions, and
+offline-safe fallback behaviour; it must not imply that an optional live
+provider or remote agent is operating when it is not.
 
 **Specification:**
 
-- Rehearse the scripted sequence: Delivery baseline → thermal context → optimized plan → thermal-change replan; CoolRoute preference comparison → hotspot reevaluation; Construction extension.
-- Prepare a short spoken explanation of FortyGuard’s direct influence, deterministic scoring, purposeful agents and policy controls.
-- Capture a fallback demo plan using simulated data if any live service is unstable.
-- Confirm every visible metric/result is accurately labelled and reproducible.
+- Use the HF-17 accepted demo scenarios and the HF-18 Space-ready package as
+  the source of truth. Rehearse in no-secret deterministic demo mode first;
+  it is the required presentation path. A live FortyGuard view is optional
+  only after the release owner has completed the HF-18 Space handoff and can
+  verify its source/freshness label. Never make the primary demonstration
+  depend on live routing, live LLM/CrewAI, or a remote Space being available.
+- Create a versioned judge-demo script and cue sheet in `docs/` with a
+  4–6-minute time budget, presenter/backup presenter, exact starting state,
+  click sequence, expected visible evidence, spoken claim, and recovery step
+  for every segment. Capture the revision, configuration version, data mode,
+  and date rehearsed; do not capture credentials, raw payloads, prompts, or
+  chain-of-thought.
+- Timebox the required narrative as follows, using the values actually
+  displayed by the current build rather than pre-scripted or invented numbers:
+  1. **Opening (about 30 seconds):** identify the product as an operational
+     comparison of modeled environmental thermal exposure, not medical advice
+     or a safety guarantee. State whether the displayed data is `SIMULATED`,
+     `CACHED`, or `LIVE`.
+  2. **Delivery Fleet (about 90 seconds):** run the baseline and show the
+     baseline/current/recommended comparison, candidate alternatives, the
+     selected action/option, source/freshness, and constraint trade-off. Then
+     simulate the material thermal change and show the re-evaluation, changed
+     snapshot, authorized action, and safe lifecycle/fallback event.
+  3. **CoolRoute (about 90 seconds):** contrast at least two of `Balanced`,
+     `Cooler`, and `Faster`; show the fastest/coolest/reference/recommended
+     comparison and explain how the stated preference changes the
+     deterministic trade-off. Simulate the hotspot change and show the
+     traceable action or valid no-action outcome.
+  4. **Construction extension and architecture (about 45 seconds):** show the
+     fixed original/alternative schedules, explicit demo-only/no-integration
+     wording, and independent reset. Use About / Architecture to trace
+     provider data → deterministic calculation/optimization → bounded agent
+     seam or deterministic fallback → policy authorization → session-local
+     state; do not expose hidden reasoning.
+  5. **Close and reset (about 30 seconds):** reset/rerun the selected primary
+     tab, restate the active provenance/fallback label, and invite questions.
+- Prepare concise, evidence-backed answers to the judge questions: (a) thermal
+  snapshots change deterministic exposure/ranking inputs; (b) the optional
+  agent boundary may select only from validated candidates, while this
+  no-secret build truthfully uses the deterministic fallback; (c) Pydantic and
+  policy validation authorize before state mutation; (d) no-action is valid
+  when no eligible alternative provides material improvement; and (e) the
+  results are modeled operational comparisons, not medical claims. Point to
+  the visible metric/candidate/provenance/event that supports each answer.
+- Create a fallback runbook covering browser/UI load failure, unavailable live
+  thermal data, unavailable routing, unavailable/timed-out agent, and a stale
+  or failed demo interaction. For each, record the recovery action (use the
+  no-secret local or deployed demo, reset/rerun, or switch to the prepared
+  screen/evidence), the approved `SIMULATED`/`CACHED`/fallback wording, and
+  the explicit claim that must not be made. The runbook must preserve the
+  approved safe UI copy and must never hide a fallback.
+- Prepare a minimal presentation package: script/cue sheet, fallback runbook,
+  one screenshot or short recording per required primary transition, and a
+  one-page evidence map from each evaluation claim to its demo step, visible
+  UI fact, and supporting HF-17/HF-18 verification artifact. Screenshots and
+  recordings must show no secrets, raw exception text, provider payload, or
+  private agent reasoning.
+- Run at least one timed rehearsal in deterministic no-secret mode with PM,
+  BO, and TL. Record elapsed time, deviations, recovery result, terminology/
+  provenance review, and open defects in a versioned rehearsal record. Treat
+  a misleading source/freshness, medical/safety, or agent-availability claim;
+  inability to complete either primary flow; or unlabelled fallback as P0.
+  Correct it and rehearse again. Construction polish, optional live views, and
+  advanced visual polish may be omitted before a primary workflow or fallback
+  label is omitted.
+- This task does not authorize publishing a Space, entering production Secrets,
+  calling live providers, or claiming a production SLA. Those remain
+  release-owner actions governed by HF-18.
 
 **Acceptance criteria:**
 
-- A presenter can complete the story in 4–6 minutes with either live or fallback providers.
-- The team can clearly answer why an agent is used, why the thermal data matters, and why results are not medical claims.
-- PM, BO and TL jointly sign off release readiness.
+- A presenter and backup presenter can complete the 4–6-minute deterministic
+  no-secret story from a clean session without an external-provider dependency.
+  It shows Delivery baseline and material-change
+  re-evaluation, CoolRoute preference comparison and hotspot re-evaluation,
+  the fixed Construction extension, reset/rerun, and the architecture path.
+- Every spoken evaluation claim is supported by a visible current metric,
+  comparison, source/freshness label, candidate/action, policy outcome, or
+  safe operational event. No claim treats simulated/cached data as live,
+  attributes deterministic metrics to an agent, exposes private reasoning, or
+  makes a medical/safety/production claim.
+- The fallback runbook successfully covers the required failure conditions and
+  preserves approved source/freshness and fallback wording. It includes a
+  demonstrated route to complete the core story with every external provider
+  unavailable.
+- The evidence map and rehearsal record reference the accepted HF-17 report
+  and HF-18 readiness record, identify the revision/configuration/data mode,
+  and contain no sensitive material. No P0 defect remains open.
+- PM, BO, and TL record release approval after the successful rehearsal.
 
-**Deliverables:** demo script, fallback runbook, release sign-off.
+**Deliverables:** versioned judge-demo script/cue sheet; fallback runbook;
+claim-to-evidence map; approved screenshots/short recording set; timed
+rehearsal record and defect log; PM/BO/TL release approval.
 
 ---
 
