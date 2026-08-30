@@ -451,26 +451,41 @@ Run the Delivery story from the brief: baseline → thermal conditions → const
 
 **Priority:** P0  
 **Owner:** UIE  
-**Estimate:** 4 hours  
+**Estimate:** 5 hours
 **Depends on:** HF-10
 
-**Description:** Let a pedestrian compare and understand heat-aware routes using the same app language as Delivery.
+**Description:** Present the immutable HF-10 pedestrian workflow in a session-local Gradio tab. A user must be able to compare the approved walking alternatives, input thermal provenance, fastest/coolest/reference/recommended trade-off, and changed-hotspot result without UI-side calculation or a claim that a recommended route has been selected, authorized, or applied.
 
-**Specification:**
+**Implementation specification:**
 
-- Add origin, destination and preference controls; provide a one-click demo journey.
-- Present candidate routes in a table with duration, distance, modeled thermal exposure and high-heat minutes.
-- Highlight the recommended route; explain its time/exposure delta using supplied metric values only.
-- Render route geometry/thermal visualization where feasible and a source/freshness label.
-- Add a hotspot simulation and re-evaluate control.
+1. Build `CoolRoute` as a pure presentation adapter over `PedestrianWorkflowResult`, `PedestrianWorkflowState`, `PedestrianOptimizationResult`, `PedestrianRouteComparison`, `PedestrianProviderStatus`, and `PedestrianOperationalEvent`. Mapper/controller code may format supplied values, timestamps, and approved wording in the configured `Africa/Cairo` timezone, and prepare table/route-plot data. It must not calculate risk, exposure, high-heat minutes, deltas, detour eligibility, normalized cost, rank, route choice, material improvement, provider fallback, or policy result.
+2. Use only browser/session-local Gradio state. Retain the caller-owned `PedestrianWorkflowSession`, latest `PedestrianWorkflowState`, and latest result needed by the next callback; no module-global mutable session data, fixture writes, database, browser-shared cache, or direct provider/engine/optimizer construction. `Reset demo` must discard this state and restore the pre-run view with a fresh session on the next run.
+3. Scope the MVP UI to the validated `pedestrian_cairo_walk` demo. Show its origin and destination as validated, read-only scenario values; do not implement address search, geocoding, map-click input, arbitrary coordinates, waypoints, or GPS. Provide one preference control whose values are exactly `Balanced`, `Cooler`, and `Faster`, mapped to typed `JourneyPreference` values, plus `Run demo` and `Simulate hotspot change` controls.
+4. `Run demo` invokes exactly one injected HF-10 provider-aware initial command for the selected preference and current session, then renders only its returned result. `Simulate hotspot change` is disabled until an initial workflow state exists; it invokes exactly one injected HF-10 provider-aware re-evaluation command with the approved `pedestrian_thermal_changed` selector and renders the returned new snapshot-scoped context. Do not read a fixture, construct/call a provider, call HF-05/HF-10 internals, invoke CrewAI/LLM, validate policy, or apply a route in a UI callback.
+5. Before a run, display the approved demo/product-limitations wording from `docs/approved-ui-copy.md`: modeled environmental thermal exposure, relative comparison only, simulated inputs where labelled, and no medical advice/safety guarantee. After a run, display scenario ID; validated origin/destination; preference; active snapshot ID; fastest route ID; coolest eligible route ID; active/reference route ID where supplied; and optimizer-recommended route ID. Clearly label the optimizer output as **pending validation — not selected or applied** until HF-12/HF-13 return an authorized application result.
+6. Render thermal/provider provenance prominently from the workflow result: snapshot source, display freshness/status, observation and retrieval time, snapshot ID, resource/outcome, provider summary, and safe fallback reason. Cached provider outcomes take precedence over an underlying live observation when choosing the primary label. Use only approved `Live thermal data`, `Cached thermal data`, `Simulated thermal data`, and `Demo route geometry` wording; never infer live/real-time status, hide fallback, or expose credentials/raw provider data.
+7. Render all retained route comparisons, including incomplete or detour-ineligible routes, in deterministic candidate order. Include route ID/label; eligibility; reason codes; walking time; distance; complete modeled thermal exposure; high-heat minutes; normalized terms, weighted cost, and rank when supplied; and deltas against fastest, coolest, and reference routes. Render missing/incomplete values as `Unavailable`, never `0`. Mark the fastest, coolest, reference, recommended, and ineligible rows visibly using IDs/statuses supplied by HF-10 rather than recalculating their identity.
+8. Render a compact side-by-side KPI comparison for fastest, coolest, reference (if any), and optimizer recommendation (if any) from their supplied comparisons. Include walking time, distance, modeled thermal exposure, high-heat minutes, eligibility, and stated raw deltas. The table/card representation is mandatory; any chart is optional and must use the same supplied values.
+9. Render the geometry from `PedestrianWorkflowResult.journey.candidate_routes` only. Show the recommended route and the three route alternatives as a simple segment plot/map when feasible; the required fallback is a route-segment sequence with segment coordinates, distance, and duration. Rendering failure must show `Map unavailable; metrics remain available` while retaining provenance and KPI/candidate tables. The renderer must not retrieve geometry from a provider or invent direct-line routes.
+10. Render the ordered safe operational timeline exactly as supplied: timestamp, correlation ID where useful, stage, status, snapshot ID, and concise summary. For changed-hotspot results, present prior/current snapshot IDs and prior/current comparison relationship using `previous_snapshot_id` and `previous_comparisons`; old comparisons are display-only and non-actionable. Never render raw logs, prompts, provider payloads, secrets, chain-of-thought, or hidden agent reasoning.
+11. Handle service errors at the callback boundary with an actionable safe message and no stack trace. Retain the last valid result, disable only controls that cannot currently run, and allow reset/retry. The tab must work with demo providers or deterministic HF-10 fallbacks only; provider loading/failure must not require credentials, network access, or browser restarts.
 
 **Acceptance criteria:**
 
-- Each preference produces a deterministic, explainable selection.
-- A user can identify fastest, coolest and recommended trade-off.
-- The tab remains usable if only demo routes/thermal data are available.
+- From a clean browser session, each of the three preference runs displays the approved initial result from HF-10: `walk_route_balanced` for Balanced, `walk_route_coolest` for Cooler, and `walk_route_fastest` for Faster. The interface exposes fastest, coolest, and pending recommendation IDs alongside traceable KPI trade-offs without recomputing them.
+- The hotspot control is unavailable before a successful run. Given the approved changed snapshot, it displays a distinct new context with `walk_route_coolest` as the Balanced recommendation, prior/current snapshot IDs, retained prior comparisons, and no claim that the route changed/applied.
+- Candidate/KPI/route/timeline/provenance values and ordering reproduce the supplied DTOs exactly apart from approved formatting/rounding. Ineligible or incomplete routes remain visible with stable reason codes and unavailable—not zero—metrics.
+- Cached, simulated, demo-geometry, provider-fallback, malformed-data, and safe-error states use truthful labels. A cached live observation is presented as cached; the UI never calls simulated data real-time or hides a fallback reason.
+- No callback imports a provider/engine/optimizer, reads a fixture, runs an LLM/CrewAI/policy path, or mutates a selected route. Browser sessions are isolated; reset removes previous view state; no credentials, raw payloads, or hidden reasoning become visible.
+- Map/plot failure leaves the route-segment fallback, full candidate table, KPI comparison, provenance, and timeline usable. Visible terminology follows `docs/approved-ui-copy.md` and `docs/mvp-contract.md`, including modeled exposure/relative-risk and no-medical-advice wording.
 
-**Deliverables:** CoolRoute tab, route comparison visualization, UI smoke test/checklist.
+**Tests:**
+
+- Add pure mapper tests with fixed initial, changed-hotspot, cached-live, simulated/fallback, incomplete, ineligible, no-recommendation, and map-unavailable `PedestrianWorkflowResult` fixtures. Assert exact field mapping, timestamp conversion, truthful labels, stable ordering, and unavailable rendering.
+- Add callback/controller tests with an injected fake HF-10 service. Assert one command per click, preference mapping, disabled/enabled controls, changed-snapshot ordering, session isolation, reset, safe errors, and that the UI never calls providers/engines/optimizers/policy/application directly.
+- Add offline Gradio smoke checks that all required CoolRoute components build without credentials/network; demo fallback remains readable; candidate/KPI/provenance/timeline fallback blocks remain visible when geometry rendering fails; and prohibited selected/applied/live/medical terminology is absent.
+
+**Deliverables:** CoolRoute tab composition; pure pedestrian presentation mapper/controller; session-local callback wiring; candidate/KPI/provenance/timeline/route fallback renderers; offline unit/callback/smoke tests; and a short manual demo checklist for initial preference and hotspot-change stories.
 
 ## HF-12 — Create CrewAI tool boundary and validated decision pipeline
 

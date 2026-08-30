@@ -6,12 +6,15 @@ from src.config import configure_logging, get_settings
 from src.domain.scenario_repository import ScenarioRepository
 from src.engines.delivery_constraints import DeliveryConstraintValidator
 from src.engines.delivery_optimizer import DeliveryOptimizer
+from src.engines.pedestrian_optimizer import PedestrianOptimizer
 from src.engines.route_exposure import RouteExposureEngine
 from src.providers.factory import build_providers
 from src.services.delivery_baseline_service import DeliveryBaselineService
 from src.services.delivery_optimization_service import DeliveryOptimizationService
 from src.services.delivery_service import DeliveryService
+from src.services.pedestrian_service import PedestrianService
 from src.ui.app_ui import build_app
+from src.ui.cool_route import CoolRouteController
 from src.ui.delivery_fleet import DeliveryFleetController
 
 
@@ -35,10 +38,22 @@ def create_app():
         providers.routing,
         live_provider_cache_ttl_seconds=settings.cache_ttl_seconds,
     )
+    pedestrian_service = PedestrianService(
+        repository,
+        RouteExposureEngine(settings.thermal_risk, settings.configuration_version),
+        PedestrianOptimizer(settings.pedestrian, settings.configuration_version),
+        providers.thermal,
+        providers.routing,
+    )
     return build_app(
         settings,
         DeliveryFleetController(
             delivery_service, repository.load_delivery_scenario(), settings.timezone
+        ),
+        CoolRouteController(
+            pedestrian_service,
+            repository.load_pedestrian_journey(),
+            settings.timezone,
         ),
     )
 

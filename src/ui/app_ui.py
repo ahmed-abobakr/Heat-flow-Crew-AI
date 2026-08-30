@@ -5,11 +5,19 @@ from __future__ import annotations
 import gradio as gr
 
 from src.config import Settings
+from src.domain.enums import JourneyPreference
+from src.ui.cool_route import (
+    CoolRouteController,
+    CoolRouteTabSession,
+    _coordinate,
+)
 from src.ui.delivery_fleet import DeliveryFleetController, DeliveryTabSession
 
 
 def build_app(
-    settings: Settings, delivery_controller: DeliveryFleetController | None = None
+    settings: Settings,
+    delivery_controller: DeliveryFleetController | None = None,
+    cool_route_controller: CoolRouteController | None = None,
 ) -> gr.Blocks:
     data_status = (
         "simulated offline data" if settings.using_demo_fallback else "configured live providers"
@@ -26,7 +34,7 @@ def build_app(
         with gr.Tab("Delivery Fleet"):
             _build_delivery_tab(delivery_controller)
         with gr.Tab("CoolRoute"):
-            gr.Markdown("Pedestrian route comparison will be available here in HF-10 and HF-11.")
+            _build_cool_route_tab(cool_route_controller)
         with gr.Tab("Construction demo"):
             gr.Markdown("Fixed construction demonstration will be available in HF-14.")
     return app
@@ -165,6 +173,174 @@ def _outputs(session: DeliveryTabSession, controller: DeliveryFleetController, m
 
 
 def _error_outputs(session: DeliveryTabSession | None, message: str):
+    return (
+        session,
+        gr.skip(),
+        gr.skip(),
+        gr.skip(),
+        gr.skip(),
+        gr.skip(),
+        gr.skip(),
+        gr.skip(),
+        gr.skip(),
+        gr.Button(interactive=session is not None),
+        gr.Markdown(message, visible=True),
+    )
+
+
+def _build_cool_route_tab(controller: CoolRouteController | None) -> None:
+    gr.Markdown(
+        "Demo journey — route geometry and modeled thermal results are simulated unless clearly "
+        "labelled otherwise."
+    )
+    gr.Markdown(
+        "CoolRoute compares modeled environmental thermal exposure for walking alternatives. "
+        "It is not medical advice, does not predict heat illness, and does not guarantee safety."
+    )
+    if controller is None:
+        gr.Markdown(
+            "CoolRoute workflow is unavailable because application services are not configured."
+        )
+        return
+
+    journey = controller.journey
+    gr.Markdown(
+        f"**Origin:** {_coordinate(journey.origin)}  \n"
+        f"**Destination:** {_coordinate(journey.destination)}"
+    )
+    session_state = gr.State(value=None)
+    preference = gr.Dropdown(
+        choices=[("Balanced", "balanced"), ("Cooler", "cooler"), ("Faster", "faster")],
+        value="balanced",
+        label="Walking preference",
+        interactive=True,
+    )
+    with gr.Row():
+        run_button = gr.Button("Run demo", variant="primary")
+        hotspot_button = gr.Button("Simulate hotspot change", interactive=False)
+        reset_button = gr.Button("Reset demo")
+    error = gr.Markdown(visible=False)
+    summary = gr.Markdown("Run the demo to compare pedestrian alternatives.")
+    provenance = gr.Markdown()
+    decision = gr.Markdown()
+    kpis = gr.Dataframe(
+        headers=[
+            "Comparison role",
+            "Route",
+            "Eligibility",
+            "Walking time",
+            "Distance",
+            "Modeled exposure",
+            "High-heat minutes",
+            "Fastest walking-time delta",
+            "Fastest distance delta",
+            "Fastest exposure delta",
+            "Fastest high-heat delta",
+            "Reference walking-time delta",
+            "Reference distance delta",
+            "Reference exposure delta",
+            "Reference high-heat delta",
+        ],
+        interactive=False,
+        label="Fastest, coolest, reference, and recommendation KPIs",
+    )
+    route = gr.Markdown()
+    candidates = gr.Dataframe(
+        headers=[
+            "Route ID",
+            "Label",
+            "Role",
+            "Eligibility",
+            "Reasons",
+            "Walking time",
+            "Distance",
+            "Modeled exposure",
+            "High-heat minutes",
+            "Normalized terms",
+            "Weighted cost",
+            "Rank",
+            "Fastest exposure delta",
+            "Coolest exposure delta",
+            "Reference exposure delta",
+            "Metric snapshot",
+        ],
+        interactive=False,
+        label="Validated pedestrian route comparison",
+    )
+    timeline = gr.Markdown()
+
+    async def run(selected: str, session: CoolRouteTabSession | None):
+        try:
+            updated = await controller.run_demo(JourneyPreference(selected), session)
+            return _cool_route_outputs(updated, controller, "")
+        except ValueError as exc:
+            return _cool_route_error_outputs(session, str(exc))
+
+    async def hotspot(session: CoolRouteTabSession | None):
+        if session is None:
+            return _cool_route_error_outputs(
+                session, "Run the CoolRoute demo before simulating a hotspot change."
+            )
+        try:
+            updated = await controller.simulate_hotspot_change(session)
+            return _cool_route_outputs(updated, controller, "")
+        except ValueError as exc:
+            return _cool_route_error_outputs(session, str(exc))
+
+    def reset():
+        return (
+            None,
+            gr.Markdown("Run the demo to compare pedestrian alternatives."),
+            gr.Markdown(),
+            gr.Markdown(),
+            [],
+            gr.Markdown(),
+            [],
+            gr.Markdown(),
+            gr.Button(interactive=True),
+            gr.Button(interactive=False),
+            gr.Markdown(visible=False),
+        )
+
+    outputs = [
+        session_state,
+        summary,
+        provenance,
+        decision,
+        kpis,
+        route,
+        candidates,
+        timeline,
+        run_button,
+        hotspot_button,
+        error,
+    ]
+    run_button.click(run, inputs=[preference, session_state], outputs=outputs)
+    hotspot_button.click(hotspot, inputs=session_state, outputs=outputs)
+    reset_button.click(reset, outputs=outputs)
+
+
+def _cool_route_outputs(
+    session: CoolRouteTabSession, controller: CoolRouteController, message: str
+):
+    assert session.result is not None
+    view = controller.view(session.result)
+    return (
+        session,
+        view.summary_markdown,
+        view.provenance_markdown,
+        view.decision_markdown,
+        view.kpi_rows,
+        view.route_markdown,
+        view.candidate_rows,
+        view.timeline_markdown,
+        gr.Button(interactive=False),
+        gr.Button(interactive=True),
+        gr.Markdown(message, visible=bool(message)),
+    )
+
+
+def _cool_route_error_outputs(session: CoolRouteTabSession | None, message: str):
     return (
         session,
         gr.skip(),
